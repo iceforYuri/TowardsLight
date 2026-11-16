@@ -7,16 +7,17 @@ interface Props {
   showUpdated?: boolean;
   showDescription?: boolean;
   emptyText?: string;
+  variant?: 'default' | 'archive';
 }
 
-const { posts, showUpdated = false, showDescription = true, emptyText = '这里还没有文章。' } = Astro.props;
+const { posts, showUpdated = false, showDescription = true, emptyText = '这里还没有文章。', variant = 'default' } = Astro.props;
 ---
 
 {
   posts.length > 0 ? (
     <div class="post-list">
       {posts.map((post) => (
-        <PostListItem post={post} showUpdated={showUpdated} showDescription={showDescription} />
+        <PostListItem post={post} showUpdated={showUpdated} showDescription={showDescription} variant={variant} />
       ))}
     </div>
   ) : (

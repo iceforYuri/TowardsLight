@@ -7,13 +7,15 @@ interface Props {
   post: Post;
   showUpdated?: boolean;
   showDescription?: boolean;
+  /** 列表形态:archive 为归档页紧凑行,悬停用竖线+辉光替代标题下划线 */
+  variant?: 'default' | 'archive';
 }
 
-const { post, showUpdated = false, showDescription = true } = Astro.props;
+const { post, showUpdated = false, showDescription = true, variant = 'default' } = Astro.props;
 const { title, description, pubDate, updatedDate, category, tags } = post.data;
 ---
 
-<article class="post-item">
+<article class="post-item" data-variant={variant === 'archive' ? 'archive' : undefined}>
   <div class="post-item-link">
     <time class="post-date font-mono" datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
     <div class="post-main">
@@ -207,6 +209,87 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
   .post-item-link:hover .post-arrow {
     opacity: 1;
     transform: translateX(0);
+  }
+
+  /* ── 归档变体:竖线脊签 + 辉光扫过,替代标题下划线 ── */
+
+  /* 竖线:行左缘标记,hover 从中点向上下展开,离开收回中点 */
+  .post-item[data-variant='archive'] {
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+  }
+
+  .post-item[data-variant='archive']::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    transform: scaleY(0);
+    transition: transform 0.15s cubic-bezier(0.55, 0.06, 0.68, 0.19);
+    pointer-events: none;
+  }
+
+  .post-item[data-variant='archive']:hover::before,
+  .post-item[data-variant='archive']:focus-within::before {
+    transform: scaleY(1);
+    transition: transform 0.18s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  /* 辉光:斜向柔光带每次 hover 从左缘外扫到右缘外一次,不停留;
+     离开时在原位淡出,同时回到左缘待命(行外,被 overflow 裁掉) */
+  .post-item[data-variant='archive']::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 34%;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent,
+      color-mix(in oklab, var(--color-accent) 6%, rgb(255 255 255 / 0.5)) 45%,
+      color-mix(in oklab, var(--color-accent) 10%, rgb(255 255 255 / 0.72)) 55%,
+      transparent
+    );
+    transform: translateX(-120%) skewX(-8deg);
+    opacity: 0;
+    transition:
+      transform 0.4s cubic-bezier(0.55, 0.06, 0.68, 0.19),
+      opacity 0.15s ease;
+  }
+
+  .post-item[data-variant='archive']:hover::after,
+  .post-item[data-variant='archive']:focus-within::after {
+    transform: translateX(420%) skewX(-8deg);
+    opacity: 1;
+    transition:
+      transform 0.42s cubic-bezier(0.22, 0.61, 0.36, 1),
+      opacity 0.12s ease;
+  }
+
+  /* 深色主题:辉光减弱为冷白微光,避免扫过像开手电 */
+  :global(html[data-theme='dark']) .post-item[data-variant='archive']::after {
+    background: linear-gradient(
+      100deg,
+      transparent,
+      color-mix(in oklab, var(--color-accent) 8%, rgb(255 255 255 / 0.14)) 45%,
+      color-mix(in oklab, var(--color-accent) 12%, rgb(255 255 255 / 0.22)) 55%,
+      transparent
+    );
+  }
+
+  /* 归档行悬停底色:极淡珊瑚余温;标题下划线在该变体下停用 */
+  .post-item[data-variant='archive'] .post-item-link:hover {
+    background: color-mix(in oklab, var(--color-accent-soft) 65%, var(--color-surface-raised));
+  }
+
+  .post-item[data-variant='archive'] .post-item-link:hover .title-link,
+  .post-item[data-variant='archive'] .title-link:focus-visible {
+    background-size: 0% 2px;
   }
 
   @media (max-width: 640px) {

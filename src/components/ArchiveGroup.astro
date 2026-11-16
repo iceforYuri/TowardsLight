@@ -15,7 +15,7 @@ const { year, posts } = Astro.props;
     {year}
     <span class="year-count font-mono">{posts.length}</span>
   </h2>
-  <PostList posts={posts} showUpdated showDescription={false} />
+  <PostList posts={posts} showUpdated showDescription={false} variant="archive" />
 </section>
 
 <style>
