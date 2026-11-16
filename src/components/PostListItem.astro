@@ -239,26 +239,28 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
     transition: transform 0.18s cubic-bezier(0.22, 0.61, 0.36, 1);
   }
 
-  /* 辉光:斜向柔光带每次 hover 从左缘外扫到右缘外一次,不停留;
+  /* 辉光:斜向柔光带每次 hover 从左缘外缓缓扫到右缘外一次,不停留;
      离开时在原位淡出,同时回到左缘待命(行外,被 overflow 裁掉) */
   .post-item[data-variant='archive']::after {
     content: '';
     position: absolute;
     inset-block: 0;
     left: 0;
-    width: 34%;
+    width: 46%;
     pointer-events: none;
     background: linear-gradient(
       100deg,
-      transparent,
-      color-mix(in oklab, var(--color-accent) 6%, rgb(255 255 255 / 0.5)) 45%,
-      color-mix(in oklab, var(--color-accent) 10%, rgb(255 255 255 / 0.72)) 55%,
-      transparent
+      transparent 0%,
+      color-mix(in oklab, var(--color-accent) 8%, rgb(255 255 255 / 0.35)) 30%,
+      color-mix(in oklab, var(--color-accent) 14%, rgb(255 255 255 / 0.85)) 50%,
+      color-mix(in oklab, var(--color-accent) 8%, rgb(255 255 255 / 0.35)) 70%,
+      transparent 100%
     );
+    filter: blur(5px);
     transform: translateX(-120%) skewX(-8deg);
     opacity: 0;
     transition:
-      transform 0.4s cubic-bezier(0.55, 0.06, 0.68, 0.19),
+      transform 0.5s cubic-bezier(0.55, 0.06, 0.68, 0.19),
       opacity 0.15s ease;
   }
 
@@ -267,18 +269,19 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
     transform: translateX(420%) skewX(-8deg);
     opacity: 1;
     transition:
-      transform 0.42s cubic-bezier(0.22, 0.61, 0.36, 1),
-      opacity 0.12s ease;
+      transform 1.3s cubic-bezier(0.4, 0, 0.3, 1),
+      opacity 0.18s ease;
   }
 
   /* 深色主题:辉光减弱为冷白微光,避免扫过像开手电 */
   :global(html[data-theme='dark']) .post-item[data-variant='archive']::after {
     background: linear-gradient(
       100deg,
-      transparent,
-      color-mix(in oklab, var(--color-accent) 8%, rgb(255 255 255 / 0.14)) 45%,
-      color-mix(in oklab, var(--color-accent) 12%, rgb(255 255 255 / 0.22)) 55%,
-      transparent
+      transparent 0%,
+      color-mix(in oklab, var(--color-accent) 10%, rgb(255 255 255 / 0.12)) 30%,
+      color-mix(in oklab, var(--color-accent) 16%, rgb(255 255 255 / 0.3)) 50%,
+      color-mix(in oklab, var(--color-accent) 10%, rgb(255 255 255 / 0.12)) 70%,
+      transparent 100%
     );
   }
 
