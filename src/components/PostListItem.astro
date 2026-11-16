@@ -240,7 +240,8 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
   }
 
   /* 辉光只落在标题上:亮白光带经 background-clip:text 贴着字形扫过,
-     标题亮度一闪而过;transition 为线性匀速,hover 首帧即开始移动;
+     标题亮度一闪而过;0.6s 线性匀速,hover 首帧即开始移动;
+     基础态不带过渡,离开时瞬回原位,不会反向再滑一遍;
      标题底色由 --shine-base 渐变层承担,悬停时同步转为 accent 色 */
   .post-item[data-variant='archive'] .title-link {
     --shine-base: var(--color-text);
@@ -258,7 +259,7 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
     background-repeat: no-repeat;
     -webkit-background-clip: text;
     background-clip: text;
-    transition: background-position 0.9s linear;
+    transition: none;
   }
 
   .post-item[data-variant='archive'] .post-item-link:hover .title-link,
@@ -270,7 +271,7 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
     background-position:
       -15% 0,
       0 0;
-    transition: background-position 0.9s linear;
+    transition: background-position 0.6s linear;
   }
 
   /* 深色主题:标题本身已接近白色,光带提到全亮以保留可见的一闪 */
