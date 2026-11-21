@@ -1,66 +1,32 @@
 ---
-title: 站点配置都放在哪:site.ts 与 links.ts
-description: 站名、简介、导航、Hero、当前状态、技术栈和链接目录,全部集中在两个数据文件里,改内容不需要碰组件。
-pubDate: 2026-09-05
+title: 把演示站换成自己的博客
+description: 在自己的内容档案里修改站名、导航按钮、首页背景、链接和分类显示。
+pubDate: 2026-11-15
 category: 博客搭建
-tags: [Astro, 配置, 使用说明]
-draft: false
+tags: [使用说明, Astro]
 ---
 
-## 原则
+改站点内容时，打开你自己的档案目录，例如 `personal/`。通常只需要动两个文件：`site.ts` 放站点信息，`links.ts` 放链接。文章继续写在 `posts/`，站点公用图片放在 `images/`。
 
-这个博客把「会变的内容」和「不变的组件」分开:站名、简介、导航、链接这些数据集中在 `src/data/` 下的两个文件里,组件只负责渲染。换成你自己的信息,十分钟就能完成。
+## 改站名、导航和首页
 
-## site.ts:站点本身
+| 想改什么 | 在 `site.ts` 里找 |
+| :--- | :--- |
+| 站名、公开域名与作者 | `siteName`、`siteUrl`、`author` |
+| 顶栏的页面入口和图标按钮 | `navigation`、`socialLinks` |
+| 首页标题区域与背景 | `homeHero` |
+| 归档、标签、分类和链接页的背景 | `pageBackdrops` |
+| 分类的图标、色调和说明 | `categoryMeta` |
 
-`src/data/site.ts` 维护站点的全部基础信息:
+例如，把封面背景存到档案的 `images/hero.webp`，在 `homeHero.background` 里填 `/images/hero.webp`。文章在元数据里填上同名 `category` 后，分类页就会使用 `categoryMeta` 中对应的说明。
 
-```ts
-export const site = {
-  siteName: '拾光集',          // 出现在标题、导航、页脚
-  author: '陈拾光',
-  bio: '...',                  // 首页介绍
-  navigation: [...],           // 顶部胶囊导航的项目
-  homeHero: {
-    greeting: '拾光集',        // Hero 大标题
-    tagline: '...',
-    intro: '...',
-    background: '/images/hero-bg.svg',  // 留空则纯色
-  },
-  pageBackdrops: { archive: '', tags: '', ... },  // 各页顶部背景,留空即纯色
-  currentStatus: {
-    mode: 'building',          // writing / building / available / offline
-    text: '正在把这个博客迁到 Astro',
-  },
-  stack: ['Astro', 'TypeScript', ...],   // 首页的技术栈徽章
-};
-```
+## 编辑链接页
 
-几个细节:
+在 `links.ts` 的 `linkGroups` 里管理分组，在 `techLinks` 里维护链接。每条链接的 `group` 指向一个分组 ID。`featured: true` 会在链接页使用大卡片样式，`home: true` 会让链接进入首页「常用去处」，首页最多展示三条。
 
-- `currentStatus.mode` 决定状态徽章上小圆点的颜色,`text` 支持短句,移动端会自动截断;
-- `homeHero.background` 留空字符串,Hero 就是纯主题色背景,构图依然成立;
-- `pageBackdrops` 同理,只为需要氛围的页面配置。
+## 在 VS Code 中操作
 
-## links.ts:技术链接目录
+[TowardsLight 博客扩展](https://github.com/iceforYuri/TowardsLight_extension)可以绑定模板和内容档案。在「站点信息」里编辑基础信息、导航与首页，在「链接管理」里编辑目录分组与链接。保存后打开预览，确认改的是当前站点读取的档案。
 
-`src/data/links.ts` 是 Links 页的唯一数据来源。每条链接的结构:
-
-```ts
-{
-  title: 'GitHub',
-  description: '代码、实验和一些开源小项目',
-  href: 'https://github.com',
-  group: 'Code',        // 决定它出现在哪个分组
-  icon: 'github',       // 图标名,见 Icon.astro 的图标表
-  external: true,       // 新标签页打开 + 外链箭头
-  featured: true,       // 精选:卡片形态,且会出现在首页
-  status: '每天使用',    // 可选的状态徽章
-}
-```
-
-分组顺序由文件里的 `linkGroups` 数组决定;首页只展示 `featured: true` 的前三条,所以精选别贪多。
-
-## 图标不够用怎么办
-
-图标是内联的 Lucide SVG,集中登记在 `src/components/Icon.astro` 的 `icons` 表里。需要新图标时,到 lucide.dev 复制路径数据加进表里即可,不会引入任何运行时依赖。
+> [!TIP] 部署前检查域名
+> 在档案的 `siteUrl` 填上公开站点的完整地址，也可以在部署环境里设置 `SITE_URL`。这个值用于生成 RSS、站点地图和 canonical 地址。
