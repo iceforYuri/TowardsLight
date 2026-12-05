@@ -39,6 +39,19 @@ export function groupPostsByYear(posts: Post[]): Map<number, Post[]> {
   return map;
 }
 
+/** 按 YYYY-MM 分组(保持原排序,供单年份归档做月度切分) */
+export function groupPostsByMonth(posts: Post[]): Map<string, Post[]> {
+  const map = new Map<string, Post[]>();
+  for (const post of posts) {
+    const y = post.data.pubDate.getFullYear();
+    const m = String(post.data.pubDate.getMonth() + 1).padStart(2, '0');
+    const key = `${y}-${m}`;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(post);
+  }
+  return map;
+}
+
 export function collectTags(posts: Post[]): Map<string, Post[]> {
   const map = new Map<string, Post[]>();
   for (const post of posts) {

@@ -696,3 +696,41 @@ html[data-typewriter='on'] [data-typewriter][data-done] [data-typewriter-text] {
 [data-glow='card']:focus-visible .card-glow-border {
   opacity: 1;
 }
+
+/* ============ 统计与筛选共通工具 ============ */
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 双缓冲重叠文本淡入淡出槽:新旧文本占同一格避免宽度/高度闪烁 */
+.fade-slot {
+  display: grid;
+  align-items: start;
+}
+
+.fade-slot > .fade-live,
+.fade-slot > .fade-ghost {
+  grid-area: 1 / 1;
+  min-width: 0;
+  will-change: opacity, transform, filter;
+}
+
+.fade-slot > .fade-ghost {
+  pointer-events: none;
+}
+
+/* M3 淡透缓高筛选容器:留出 4px 阴影外扩避免裁剪 */
+.is-filtered-out {
+  display: none !important;
+}
+
+.filter-height-wrap {
+  position: relative;
+}
+
+.filter-sheet {
+  padding: 4px;
+  margin: -4px;
+  will-change: opacity, transform;
+}

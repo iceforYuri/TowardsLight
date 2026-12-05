@@ -1,7 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import type { Post } from '../utils/posts';
-import { formatDate } from '../utils/posts';
+import { formatDate, countWords } from '../utils/posts';
 import { site } from '../data/site';
 import { u } from '../utils/url';
 
@@ -9,46 +9,217 @@ interface Props {
   categories: [string, Post[]][];
 }
 
+type CategoryTone = 'accent' | 'contrast' | 'steel' | 'neutral';
+
 const { categories } = Astro.props;
 
-const fallback = { icon: 'folder', tone: 'accent' as const, description: '这个分类下的文章' };
-const metaOf = (name: string) => site.categoryMeta[name] ?? fallback;
+const fallback: { icon: string; tone: CategoryTone; description: string } = {
+  icon: 'folder',
+  tone: 'neutral',
+  description: '这个分类下的文章',
+};
+
+const totalPosts = categories.reduce((sum, [, list]) => sum + list.length, 0);
+
+const items = categories.map(([name, posts]) => {
+  const meta: { icon: string; tone: CategoryTone; description: string } =
+    site.categoryMeta[name] ?? fallback;
+  const count = posts.length;
+  const words = posts.reduce((sum, p) => sum + countWords(p.body ?? ''), 0);
+  const avgWords = count > 0 ? Math.round(words / count) : 0;
+  const latestDate = posts.reduce(
+    (latest, p) => (p.data.pubDate > latest ? p.data.pubDate : latest),
+    posts[0].data.pubDate,
+  );
+  const pct = totalPosts > 0 ? (count / totalPosts) * 100 : 0;
+  return { name, posts, count, words, avgWords, latestDate, pct, meta };
+});
+
+const byCount = items.length ? [...items].sort((a, b) => b.count - a.count)[0] : null;
+const byAvg = items.length ? [...items].sort((a, b) => b.avgWords - a.avgWords)[0] : null;
+const byLatest = items.length
+  ? [...items].sort((a, b) => b.latestDate.getTime() - a.latestDate.getTime())[0]
+  : null;
+
+const formatWords = (w: number) =>
+  w >= 1000 ? `${(w / 10000).toFixed(1)} 万字` : `${w} 字`;
+
+const formatAvgWords = (w: number) =>
+  w >= 1000 ? `篇均 ${(w / 10000).toFixed(2)} 万字` : `篇均 ${w} 字`;
 ---
 
-<div class="category-index" data-category-index>
+<div class="category-index-root" data-category-index>
   {
-    categories.map(([name, posts], i) => {
-      const meta = metaOf(name);
-      return (
-        <a
-          href={u(`/categories/${encodeURIComponent(name)}`)}
-          class="category-card"
+    byCount && byAvg && byLatest && (
+      <div class="cat-summary-grid">
+        <div
+          class="stat-card rise-card"
           data-glow="card"
-          data-tone={meta.tone}
-          style={`--enter-delay: ${i * 40}ms`}
+          data-tone={byCount.meta.tone}
+          style="--enter-delay: 0ms"
         >
           <span class="card-glow-surface" aria-hidden="true"></span>
           <span class="card-glow-border" aria-hidden="true"></span>
-          <div class="card-head">
-            <span class:list={['card-icon', `tone-${meta.tone}`]} aria-hidden="true">
-              <Icon name={meta.icon} size={17} />
-            </span>
-            <span class="card-count font-mono">{posts.length} 篇</span>
+          <div class="stat-eyebrow font-mono">
+            <span>笔墨最密</span>
+            <span class="stat-dot" aria-hidden="true"></span>
           </div>
-          <h2 class="card-name font-display">{name}</h2>
-          <p class="card-desc">{meta.description}</p>
-          <p class="card-latest font-mono">最近更新 {formatDate(posts[0].data.pubDate)}</p>
-        </a>
-      );
-    })
+          <div class="stat-val font-display">{byCount.name}</div>
+          <div class="stat-sub font-mono tnum">
+            <span>{byCount.count} 篇 · 占 {byCount.pct.toFixed(1)}%</span>
+            <span>{formatWords(byCount.words)}</span>
+          </div>
+        </div>
+
+        <div
+          class="stat-card rise-card"
+          data-glow="card"
+          data-tone={byAvg.meta.tone}
+          style="--enter-delay: 40ms"
+        >
+          <span class="card-glow-surface" aria-hidden="true"></span>
+          <span class="card-glow-border" aria-hidden="true"></span>
+          <div class="stat-eyebrow font-mono">
+            <span>篇幅最深</span>
+            <span class="stat-dot" aria-hidden="true"></span>
+          </div>
+          <div class="stat-val font-display">{byAvg.name}</div>
+          <div class="stat-sub font-mono tnum">
+            <span>{formatAvgWords(byAvg.avgWords)}</span>
+            <span>{byAvg.count} 篇{byAvg.avgWords >= 3000 ? '长文' : '收录'}</span>
+          </div>
+        </div>
+
+        <div
+          class="stat-card rise-card"
+          data-glow="card"
+          data-tone={byLatest.meta.tone}
+          style="--enter-delay: 80ms"
+        >
+          <span class="card-glow-surface" aria-hidden="true"></span>
+          <span class="card-glow-border" aria-hidden="true"></span>
+          <div class="stat-eyebrow font-mono">
+            <span>最近落笔</span>
+            <span class="stat-dot" aria-hidden="true"></span>
+          </div>
+          <div class="stat-val font-display tnum">{formatDate(byLatest.latestDate).slice(5)}</div>
+          <div class="stat-sub font-mono tnum">
+            <span>更新于「{byLatest.name}」</span>
+            <span>{byLatest.latestDate.getFullYear()}</span>
+          </div>
+        </div>
+      </div>
+    )
   }
+
+  <div class:list={['category-index', { 'is-three': items.length === 3 }]}>
+    {
+      items.map((item, i) => {
+        const pctText = item.pct.toFixed(1);
+        return (
+          <a
+            href={u(`/categories/${encodeURIComponent(item.name)}`)}
+            class="category-card rise-card"
+            data-glow="card"
+            data-tone={item.meta.tone}
+            style={`--enter-delay: ${(i + 3) * 40}ms`}
+          >
+            <span class="card-glow-surface" aria-hidden="true"></span>
+            <span class="card-glow-border" aria-hidden="true"></span>
+            <div class="card-head">
+              <span class:list={['card-icon', `tone-${item.meta.tone}`]} aria-hidden="true">
+                <Icon name={item.meta.icon} size={17} />
+              </span>
+              <span class="card-count font-mono tnum">{item.count} 篇 · {pctText}%</span>
+            </div>
+            <h2 class="card-name font-display">{item.name}</h2>
+            <p class="card-desc">{item.meta.description}</p>
+            <div class="card-foot font-mono tnum">
+              <span>{formatWords(item.words)}</span>
+              <span>最近更新 {formatDate(item.latestDate)}</span>
+            </div>
+            <div class="cat-share-bar" aria-hidden="true">
+              <div class="cat-share-fill" style={`width: ${pctText}%`}></div>
+            </div>
+          </a>
+        );
+      })
+    }
+  </div>
 </div>
 
 <style>
+  .cat-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .stat-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 20px;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    transition:
+      border-color 0.25s ease,
+      box-shadow 0.25s ease,
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .stat-card:hover {
+    box-shadow: var(--shadow-raised);
+    transform: translateY(-2px);
+  }
+
+  .stat-eyebrow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+  }
+
+  .stat-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--glow-color);
+    flex-shrink: 0;
+  }
+
+  .stat-val {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--color-text);
+  }
+
+  .stat-sub {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+  }
+
   .category-index {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 16px;
+  }
+
+  /* 3 分类时与上方 3 张概要卡保持等宽三列同轨 */
+  .category-index.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .category-card {
@@ -72,22 +243,25 @@ const metaOf = (name: string) => site.categoryMeta[name] ?? fallback;
     color: var(--color-text);
   }
 
-  .category-card[data-tone='contrast'] {
+  [data-tone='contrast'] {
     --glow-color: var(--color-contrast);
   }
-  .category-card[data-tone='steel'] {
+  [data-tone='steel'] {
     --glow-color: var(--color-steel);
   }
-  .category-card[data-tone='accent'] {
+  [data-tone='accent'] {
     --glow-color: var(--color-accent);
+  }
+  [data-tone='neutral'] {
+    --glow-color: color-mix(in oklab, var(--color-muted) 78%, var(--color-text));
   }
 
   /* 入场交错浮现:JS+动效允许时先隐藏，转场结束后由 .ready 触发 */
-  :global(html[data-typewriter='on']) .category-card {
+  :global(html[data-typewriter='on']) .rise-card {
     opacity: 0;
   }
 
-  :global(html[data-typewriter='on']) [data-category-index].ready .category-card {
+  :global(html[data-typewriter='on']) [data-category-index].ready .rise-card {
     opacity: 1;
     animation: card-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
     animation-delay: var(--enter-delay, 0ms);
@@ -116,7 +290,7 @@ const metaOf = (name: string) => site.categoryMeta[name] ?? fallback;
     border-radius: 9px;
   }
 
-  /* 三色池:褐红(accent)/ 青绿(contrast)/ 钢蓝(steel),由 categoryMeta 固定分配 */
+  /* 三色池:褐红(accent)/ 青绿(contrast)/ 钢蓝(steel),未配置分类走中性墨灰 */
   .card-icon.tone-contrast {
     background: var(--color-contrast-soft);
     color: var(--color-contrast);
@@ -132,8 +306,13 @@ const metaOf = (name: string) => site.categoryMeta[name] ?? fallback;
     color: var(--color-steel);
   }
 
+  .card-icon.tone-neutral {
+    background: color-mix(in oklab, var(--color-muted) 12%, transparent);
+    color: color-mix(in oklab, var(--color-muted) 78%, var(--color-text));
+  }
+
   .card-count {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-weight: var(--weight-label);
     color: var(--color-muted);
   }
@@ -148,8 +327,7 @@ const metaOf = (name: string) => site.categoryMeta[name] ?? fallback;
     color: var(--glow-color);
   }
 
-  .category-card[data-tone='accent']:hover .card-name,
-  .category-card:not([data-tone]):hover .card-name {
+  .category-card[data-tone='accent']:hover .card-name {
     color: var(--color-accent-text);
   }
 
@@ -162,25 +340,62 @@ const metaOf = (name: string) => site.categoryMeta[name] ?? fallback;
     flex: 1;
   }
 
-  .card-latest {
+  .card-foot {
     margin-top: 14px;
-    font-size: var(--text-sm);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: var(--text-xs);
     font-weight: var(--weight-label);
     color: var(--color-muted);
+  }
+
+  .cat-share-bar {
+    margin-top: 10px;
+    height: 2px;
+    width: 100%;
+    border-radius: 999px;
+    background: var(--color-border);
+    overflow: hidden;
+  }
+
+  .cat-share-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--glow-color);
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (max-width: 760px) {
+    .cat-summary-grid,
+    .category-index,
+    .category-index.is-three {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
 
 <script>
   import '../scripts/glow-aura';
 
+  let catReadyTimer: number | undefined;
+
+  function clearCatTimer() {
+    window.clearTimeout(catReadyTimer);
+    catReadyTimer = undefined;
+  }
+
   /* 入场门控:astro:page-load 在转场动画开始时就触发(updateCallbackDone),
      转场快照会盖住新页面的入场动画;延迟 420ms(转场时长上限)再加 .ready */
   function initCategoryIndex() {
-    window.setTimeout(() => {
+    clearCatTimer();
+    catReadyTimer = window.setTimeout(() => {
       document
         .querySelectorAll<HTMLElement>('[data-category-index]')
         .forEach((root) => root.classList.add('ready'));
     }, 420);
   }
+
+  document.addEventListener('astro:before-swap', clearCatTimer);
   document.addEventListener('astro:page-load', initCategoryIndex);
 </script>

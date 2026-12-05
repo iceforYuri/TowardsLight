@@ -3,11 +3,77 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import PageVisualStage from '../components/PageVisualStage.astro';
 import FloatingMainCard from '../components/FloatingMainCard.astro';
 import ArchiveGroup from '../components/ArchiveGroup.astro';
-import { getAllPosts, groupPostsByYear } from '../utils/posts';
+import { getAllPosts, countWords, groupPostsByYear, groupPostsByMonth } from '../utils/posts';
 import { site } from '../data/site';
 
 const posts = await getAllPosts();
 const byYear = [...groupPostsByYear(posts).entries()];
+const isSingleYear = byYear.length === 1;
+
+const periodTonePool = ['contrast', 'steel', 'accent'] as const;
+const toneColorAt = (chronIndex: number) => {
+  const tone = periodTonePool[chronIndex % 3];
+  const tier = Math.floor(chronIndex / 3);
+  if (tier === 0) return `var(--color-${tone})`;
+  const weight = tier === 1 ? 68 : 46;
+  return `color-mix(in oklab, var(--color-${tone}) ${weight}%, var(--color-card))`;
+};
+
+const rawPeriods = isSingleYear
+  ? [...groupPostsByMonth(posts).entries()].map(([key, list]) => {
+      const [y, m] = key.split('-');
+      const label = `${y} · ${Number(m)}月`;
+      return { key, label, heading: label, posts: list };
+    })
+  : byYear.map(([year, list]) => ({
+      key: String(year),
+      label: `${year} 年`,
+      heading: String(year),
+      posts: list,
+    }));
+
+const totalPosts = posts.length;
+const totalWords = posts.reduce((sum, p) => sum + countWords(p.body ?? ''), 0);
+const avgWords = totalPosts > 0 ? Math.round(totalWords / totalPosts) : 0;
+
+// 色相按时间正序分配三色池,与页面自左向右的时间光谱保持一致
+const periodCount = rawPeriods.length;
+const periodsDesc = rawPeriods.map((p, descIdx) => {
+  const chronIdx = periodCount - 1 - descIdx;
+  const words = p.posts.reduce((sum, post) => sum + countWords(post.body ?? ''), 0);
+  const pct = totalPosts > 0 ? ((p.posts.length / totalPosts) * 100).toFixed(1) : '0.0';
+  const wordsDisplay = words >= 1000 ? `${(words / 10000).toFixed(2)} 万字` : `${words} 字`;
+  return {
+    ...p,
+    words,
+    color: toneColorAt(chronIdx),
+    readout: `${p.label} · ${p.posts.length} 篇 (${pct}%) · ${wordsDisplay}`,
+  };
+});
+const periodsChron = [...periodsDesc].reverse();
+
+const firstPost = posts[posts.length - 1];
+const latestPost = posts[0];
+const firstYM = firstPost
+  ? `${firstPost.data.pubDate.getFullYear()}.${String(firstPost.data.pubDate.getMonth() + 1).padStart(2, '0')}`
+  : '';
+const latestYM = latestPost
+  ? `${latestPost.data.pubDate.getFullYear()}.${String(latestPost.data.pubDate.getMonth() + 1).padStart(2, '0')}`
+  : '';
+const spanMeta =
+  totalPosts === 0
+    ? '暂无文章'
+    : isSingleYear
+      ? firstYM === latestYM
+        ? firstYM
+        : `${firstYM} — ${latestYM}`
+      : `${firstPost!.data.pubDate.getFullYear()} — ${latestPost!.data.pubDate.getFullYear()}`;
+const sinceLabel = firstYM ? `始于 ${firstYM}` : '';
+const defaultReadout = isSingleYear ? '按月分布' : '按年分布';
+const totalWordsLabel =
+  totalWords >= 10000 ? `${(totalWords / 10000).toFixed(2)} 万字` : `${totalWords} 字`;
+const avgWordsLabel =
+  avgWords >= 1000 ? `${(avgWords / 1000).toFixed(2)}k 字` : `${avgWords} 字`;
 ---
 
 <BaseLayout title="Archive" description={`${site.siteName} 的文章归档`}>
@@ -16,13 +82,94 @@ const byYear = [...groupPostsByYear(posts).entries()];
     titleEn={site.pages.archive.titleEn}
     description={site.pages.archive.description}
     image={site.pageBackdrops.archive || undefined}
-    meta={`共 ${posts.length} 篇 · ${byYear.length} 个年份`}
+    meta={spanMeta}
   />
   <div class="shell-container">
     <FloatingMainCard overlap="stage">
       {
-        byYear.length > 0 ? (
-          byYear.map(([year, yearPosts]) => <ArchiveGroup year={year} posts={yearPosts} />)
+        periodsDesc.length > 0 ? (
+          <div class="archive-root" data-archive-root>
+            <div class="archive-overview bento-75">
+              <div class="paper-card" data-glow="card" data-tone="accent" style="--enter-delay: 0ms">
+                <span class="card-glow-surface" aria-hidden="true"></span>
+                <span class="card-glow-border" aria-hidden="true"></span>
+                <div class="archive-top-row">
+                  <span class="bento-eyebrow font-mono">时序分布</span>
+                  <span
+                    class="archive-readout-slot fade-slot font-mono tnum"
+                    data-archive-readout
+                    data-default-text={defaultReadout}
+                    data-current-text={defaultReadout}
+                  >
+                    <span class="fade-live">{defaultReadout}</span>
+                  </span>
+                </div>
+                <div class="ribbon-track" role="group" aria-label="时间分布色段">
+                  {periodsChron.map((p) => (
+                    <button
+                      type="button"
+                      class="ribbon-seg"
+                      data-period-btn={p.key}
+                      data-period-readout={p.readout}
+                      style={`flex-grow: ${p.posts.length}; --seg-color: ${p.color};`}
+                      aria-label={p.readout}
+                      aria-pressed="false"
+                    />
+                  ))}
+                </div>
+                <div class="ribbon-legend">
+                  {periodsChron.map((p) => (
+                    <button
+                      type="button"
+                      class="legend-btn font-mono"
+                      data-period-btn={p.key}
+                      data-period-readout={p.readout}
+                      aria-pressed="false"
+                    >
+                      <span class="legend-dot" style={`--seg-color: ${p.color};`} aria-hidden="true"></span>
+                      <span>{p.label}</span>
+                      <span class="tnum">{p.posts.length}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div class="paper-card" data-glow="card" data-tone="steel" style="--enter-delay: 40ms">
+                <span class="card-glow-surface" aria-hidden="true"></span>
+                <span class="card-glow-border" aria-hidden="true"></span>
+                <div class="bento-top-row">
+                  <span class="bento-eyebrow font-mono">篇幅细数</span>
+                  <span class="since-pill font-mono tnum">{sinceLabel}</span>
+                </div>
+                <div class="kv-list">
+                  <div class="kv-row">
+                    <span class="kv-k font-mono">收录篇数</span>
+                    <span class="kv-v font-mono tnum">{totalPosts} 篇</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-k font-mono">累计字数</span>
+                    <span class="kv-v font-mono tnum">{totalWordsLabel}</span>
+                  </div>
+                  <div class="kv-row">
+                    <span class="kv-k font-mono">篇均约计</span>
+                    <span class="kv-v font-mono tnum">{avgWordsLabel}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="filter-height-wrap" data-filter-wrap>
+              <div class="filter-sheet" data-filter-sheet>
+                <div class="archive-groups-wrap">
+                  {periodsDesc.map((p) => (
+                    <div class="archive-group-shell" data-archive-group-shell={p.key}>
+                      <ArchiveGroup label={p.heading} posts={p.posts} words={p.words} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
         ) : (
           <p class="empty">还没有文章。</p>
         )
@@ -32,9 +179,304 @@ const byYear = [...groupPostsByYear(posts).entries()];
 </BaseLayout>
 
 <style>
+  .bento-75 {
+    display: grid;
+    grid-template-columns: 7fr 5fr;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .paper-card {
+    position: relative;
+    padding: 18px 20px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition:
+      box-shadow 0.25s ease,
+      border-color 0.25s ease;
+  }
+
+  .paper-card:hover {
+    box-shadow: var(--shadow-raised);
+  }
+
+  .paper-card[data-tone='accent'] {
+    --glow-color: var(--color-accent);
+  }
+
+  .paper-card[data-tone='steel'] {
+    --glow-color: var(--color-steel);
+  }
+
+  :global(html[data-typewriter='on']) [data-archive-root] .paper-card {
+    opacity: 0;
+  }
+
+  :global(html[data-typewriter='on']) [data-archive-root].ready .paper-card {
+    opacity: 1;
+    animation: archive-card-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+    animation-delay: var(--enter-delay, 0ms);
+  }
+
+  @keyframes archive-card-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  .archive-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .bento-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .bento-eyebrow {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    letter-spacing: 0.08em;
+    color: var(--color-muted);
+    flex-shrink: 0;
+  }
+
+  /* 固定右对齐单行槽位,确保悬停色段时标题行永不折行跳动 */
+  .archive-readout-slot {
+    justify-items: end;
+    text-align: right;
+    min-width: 0;
+    min-height: 20px;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    line-height: 20px;
+    color: var(--color-accent-text);
+  }
+
+  .archive-readout-slot > :global(.fade-live),
+  .archive-readout-slot > :global(.fade-ghost) {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .since-pill {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+    border: 1px solid color-mix(in oklab, var(--color-accent) 26%, transparent);
+  }
+
+  .ribbon-track {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 10px;
+    width: 100%;
+    margin-block: 4px;
+  }
+
+  .ribbon-seg {
+    height: 100%;
+    min-width: 10px;
+    border-radius: 999px;
+    background: var(--seg-color, var(--color-accent));
+    opacity: 0.85;
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .ribbon-seg:hover,
+  .ribbon-seg:focus-visible,
+  .ribbon-seg.is-selected {
+    opacity: 1;
+    transform: scaleY(1.35);
+  }
+
+  .ribbon-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+  }
+
+  .legend-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .legend-btn:hover,
+  .legend-btn:focus-visible,
+  .legend-btn.is-selected {
+    color: var(--color-text);
+    background: var(--color-card);
+    border-color: var(--color-border);
+  }
+
+  .legend-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--seg-color, var(--color-accent));
+    flex-shrink: 0;
+  }
+
+  .kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .kv-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+  }
+
+  .kv-k {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+  }
+
+  .kv-v {
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .archive-groups-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .archive-group-shell :global(.archive-group + .archive-group) {
+    margin-top: 0;
+  }
+
   .empty {
     padding: 40px 0;
     text-align: center;
     color: var(--color-muted);
   }
+
+  @media (max-width: 760px) {
+    .bento-75 {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
+
+<script>
+  import '../scripts/glow-aura';
+  import { crossfadeSlot, runFadeThroughFilter } from '../scripts/filter-motion';
+
+  let archiveReadyTimer: number | undefined;
+
+  function clearArchiveTimer() {
+    window.clearTimeout(archiveReadyTimer);
+    archiveReadyTimer = undefined;
+  }
+
+  function initArchiveOverview() {
+    clearArchiveTimer();
+    const root = document.querySelector<HTMLElement>('[data-archive-root]');
+    if (!root) return;
+
+    archiveReadyTimer = window.setTimeout(() => {
+      root.classList.add('ready');
+    }, 420);
+
+    if (root.dataset.archiveBound === 'true') return;
+    root.dataset.archiveBound = 'true';
+
+    const readoutEl = root.querySelector<HTMLElement>('[data-archive-readout]');
+    const defaultReadout = readoutEl?.dataset.defaultText ?? '按月分布';
+    const wrap = root.querySelector<HTMLElement>('[data-filter-wrap]');
+    const sheet = root.querySelector<HTMLElement>('[data-filter-sheet]');
+    const blocks = [...root.querySelectorAll<HTMLElement>('[data-archive-group-shell]')];
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-period-btn]')];
+
+    let activePeriod: string | null = null;
+
+    const readoutFor = (period: string | null) => {
+      if (!period) return defaultReadout;
+      const match = buttons.find((b) => b.dataset.periodBtn === period);
+      return match?.dataset.periodReadout || defaultReadout;
+    };
+
+    const syncButtons = () => {
+      for (const btn of buttons) {
+        const selected = btn.dataset.periodBtn === activePeriod;
+        btn.classList.toggle('is-selected', selected);
+        btn.setAttribute('aria-pressed', String(selected));
+      }
+    };
+
+    for (const btn of buttons) {
+      const key = btn.dataset.periodBtn ?? '';
+      const preview = () => {
+        if (btn.dataset.periodReadout) {
+          crossfadeSlot(readoutEl, btn.dataset.periodReadout);
+        }
+      };
+      const restore = () => {
+        crossfadeSlot(readoutEl, readoutFor(activePeriod));
+      };
+
+      btn.addEventListener('mouseenter', preview);
+      btn.addEventListener('focus', preview);
+      btn.addEventListener('mouseleave', restore);
+      btn.addEventListener('blur', restore);
+      btn.addEventListener('click', () => {
+        activePeriod = activePeriod === key ? null : key;
+        syncButtons();
+        crossfadeSlot(readoutEl, readoutFor(activePeriod));
+        runFadeThroughFilter({
+          wrap,
+          sheet,
+          blocks,
+          shouldShowBlock: (shell) =>
+            !activePeriod || shell.dataset.archiveGroupShell === activePeriod,
+        });
+      });
+    }
+  }
+
+  document.addEventListener('astro:before-swap', clearArchiveTimer);
+  document.addEventListener('astro:page-load', initArchiveOverview);
+</script>

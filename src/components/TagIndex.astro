@@ -1,6 +1,6 @@
 ---
 /**
- * 标签索引:支持 索引(网格) / 列表 两种视图切换
+ * 标签索引:支持 按字句检索 + 去重热力尺 + 索引/列表 两种视图切换
  * - 热度分档:heat = 0.5·√(count/max) + 0.5·排名归一,再 min-max 拉伸铺满色域;
  *   色相沿色轮长路旅行:靛蓝 → 青 → 绿 → 黄 → 橙 → 褐红(oklch longer hue),
  *   明度彩度不变;作用于图标与边框(背景不动),由 --heat-pct 驱动
@@ -40,8 +40,37 @@ const popDelay = (name: string) => {
 ---
 
 <div class="tag-index" data-tag-index>
-  <div class="index-toolbar">
-    <span class="toolbar-hint font-mono">{tags.length} 个标签</span>
+  <div class="tag-control-bar" data-glow="card" data-tone="accent">
+    <span class="card-glow-surface" aria-hidden="true"></span>
+    <span class="card-glow-border" aria-hidden="true"></span>
+    <div class="search-box-wrap">
+      <Icon name="search" size={14} class="search-icon" />
+      <input
+        type="text"
+        class="search-input"
+        data-tag-search
+        placeholder="按字句检索标签…"
+        aria-label="按字句检索标签"
+        autocomplete="off"
+      />
+    </div>
+
+    <div
+      class="tag-middle-slot fade-slot"
+      data-tag-middle
+      data-max-count={max}
+      data-total-tags={tags.length}
+      data-current-text={`scale-${max}`}
+    >
+      <span class="fade-live">
+        <span class="oklch-scale font-mono tnum" data-tag-scale>
+          <span>1 篇</span>
+          <span class="oklch-bar" aria-hidden="true"></span>
+          <span>{max} 篇</span>
+        </span>
+      </span>
+    </div>
+
     <div class="view-toggle" role="group" aria-label="切换浏览方式">
       <button
         type="button"
@@ -71,7 +100,7 @@ const popDelay = (name: string) => {
       tags.map(([tag, count]) => {
         const heat = Math.round(heatOf(count) * 100);
         return (
-          <li>
+          <li class="tag-li" data-tag-name={tag.toLowerCase()}>
             <a
               href={u(`/tags/${encodeURIComponent(tag)}`)}
               class="tag-chip"
@@ -82,34 +111,107 @@ const popDelay = (name: string) => {
               <span class="tag-glow-rim" aria-hidden="true"></span>
               <Icon name="tag" size={13} class="chip-tag-icon" />
               <span class="tag-name">{tag}</span>
-              <span class="tag-count font-mono">{count}</span>
+              <span class="tag-count font-mono tnum" data-tag-target={count}>{count}</span>
             </a>
           </li>
         );
       })
     }
   </ul>
+
+  <p class="tag-empty is-hidden font-mono" data-tag-empty>没有匹配的标签</p>
 </div>
 
 <style>
-  .index-toolbar {
+  .tag-control-bar {
+    position: relative;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 12px 16px;
+    padding: 13px 16px;
     margin-bottom: 18px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    --glow-color: var(--color-accent);
   }
 
-  .toolbar-hint {
+  .search-box-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    min-width: 210px;
+    max-width: 300px;
+    flex: 1;
+    transition: border-color 0.2s ease;
+  }
+
+  .search-box-wrap:focus-within {
+    border-color: var(--color-accent);
+  }
+
+  .search-box-wrap :global(.search-icon) {
+    color: var(--color-muted);
+    flex-shrink: 0;
+  }
+
+  .search-input {
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font-family: var(--font-ui);
     font-size: var(--text-sm);
+    width: 100%;
+    min-width: 0;
+  }
+
+  .search-input::placeholder {
+    color: var(--color-muted);
+  }
+
+  .tag-middle-slot {
+    min-width: 170px;
+    min-height: 20px;
+    place-items: center;
+  }
+
+  .tag-middle-slot :global(.oklch-scale) {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: var(--text-xs);
     font-weight: var(--weight-label);
     color: var(--color-muted);
+    white-space: nowrap;
+  }
+
+  .tag-middle-slot :global(.oklch-bar) {
+    display: inline-block;
+    width: 88px;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(in oklch longer hue to right, var(--color-cold), var(--color-accent));
+  }
+
+  .tag-middle-slot :global(.tag-match-status) {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-accent-text);
+    white-space: nowrap;
   }
 
   .view-toggle {
     display: inline-flex;
     gap: 2px;
     padding: 3px;
-    background: var(--color-surface-raised);
+    background: var(--color-card);
     border: 1px solid var(--color-border);
     border-radius: 999px;
   }
@@ -142,6 +244,18 @@ const popDelay = (name: string) => {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
+  }
+
+  .tag-li.is-hidden,
+  .tag-empty.is-hidden {
+    display: none;
+  }
+
+  .tag-empty {
+    padding: 32px 0;
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--color-muted);
   }
 
   .tag-chip {
@@ -283,6 +397,10 @@ const popDelay = (name: string) => {
     gap: 0;
   }
 
+  .tag-cloud.view-list .tag-li {
+    width: 100%;
+  }
+
   .tag-cloud.view-list .tag-chip {
     width: 100%;
     justify-content: space-between;
@@ -312,19 +430,75 @@ const popDelay = (name: string) => {
     transform: none;
     box-shadow: none;
   }
+
+  @media (max-width: 640px) {
+    .search-box-wrap {
+      min-width: 100%;
+      max-width: none;
+    }
+  }
 </style>
 
 <script>
-  import '../scripts/glow-aura';
+  import { initGlowAura } from '../scripts/glow-aura';
   import { countUp } from '../scripts/typewriter';
+  import { crossfadeSlot } from '../scripts/filter-motion';
+
+  let tagReadyTimer: number | undefined;
+
+  function clearTagTimer() {
+    window.clearTimeout(tagReadyTimer);
+    tagReadyTimer = undefined;
+  }
 
   function initTagIndex() {
-    document.querySelectorAll<HTMLElement>('[data-tag-index]').forEach((root) => {
-      // 入场门控:astro:page-load 触发于转场开始(updateCallbackDone),
-      // 延迟 420ms 等转场播完再冒泡,否则被转场快照盖住
-      window.setTimeout(() => root.classList.add('ready'), 420);
+    clearTagTimer();
+    const roots = [...document.querySelectorAll<HTMLElement>('[data-tag-index]')];
+    if (!roots.length) return;
 
-      const cloud = root.querySelector('[data-tag-cloud]');
+    tagReadyTimer = window.setTimeout(() => {
+      roots.forEach((root) => root.classList.add('ready'));
+    }, 420);
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    for (const root of roots) {
+      if (root.dataset.tagBound === 'true') continue;
+      root.dataset.tagBound = 'true';
+
+      const cloud = root.querySelector<HTMLElement>('[data-tag-cloud]');
+      const input = root.querySelector<HTMLInputElement>('[data-tag-search]');
+      const middle = root.querySelector<HTMLElement>('[data-tag-middle]');
+      const emptyEl = root.querySelector<HTMLElement>('[data-tag-empty]');
+      const items = [...root.querySelectorAll<HTMLElement>('.tag-li')];
+
+      const maxCount = Number(middle?.dataset.maxCount ?? '1') || 1;
+      const totalTags = Number(middle?.dataset.totalTags ?? String(items.length)) || items.length;
+
+      const applySearch = () => {
+        const q = (input?.value ?? '').trim().toLowerCase();
+        let matched = 0;
+        for (const li of items) {
+          const name = li.dataset.tagName ?? '';
+          const show = !q || name.includes(q);
+          li.classList.toggle('is-hidden', !show);
+          if (show) matched += 1;
+        }
+        emptyEl?.classList.toggle('is-hidden', matched > 0 || !q);
+
+        if (middle) {
+          const nextKey = q ? `匹配 ${matched} / ${totalTags} 枚` : `scale-${maxCount}`;
+          const nextHtml = q
+            ? `<span class="tag-match-status font-mono tnum" data-tag-status>匹配 ${matched} / ${totalTags} 枚</span>`
+            : `<span class="oklch-scale font-mono tnum" data-tag-scale><span>1 篇</span><span class="oklch-bar" aria-hidden="true"></span><span>${maxCount} 篇</span></span>`;
+          crossfadeSlot(middle, nextKey, { html: nextHtml });
+        }
+        initGlowAura();
+      };
+
+      input?.addEventListener('input', applySearch);
+      if (input && input.value.trim()) applySearch();
+
       root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const view = btn.dataset.view!;
@@ -334,27 +508,30 @@ const popDelay = (name: string) => {
           });
           cloud?.classList.toggle('view-grid', view === 'grid');
           cloud?.classList.toggle('view-list', view === 'list');
+          initGlowAura();
         });
       });
 
       // hover / 聚焦时篇数从 0 翻滚到真实值
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduced) return;
-      root.querySelectorAll<HTMLElement>('.tag-chip').forEach((chip) => {
-        const countEl = chip.querySelector<HTMLElement>('.tag-count');
-        if (!countEl) return;
-        const target = Number(countEl.textContent) || 0;
-        let rolling = false;
-        const roll = () => {
-          if (rolling) return;
-          rolling = true;
-          countUp(countEl, target, 0, 350);
-          window.setTimeout(() => (rolling = false), 380);
-        };
-        chip.addEventListener('mouseenter', roll);
-        chip.addEventListener('focusin', roll);
-      });
-    });
+      if (!reduced) {
+        root.querySelectorAll<HTMLElement>('.tag-chip').forEach((chip) => {
+          const countEl = chip.querySelector<HTMLElement>('[data-tag-target]');
+          if (!countEl) return;
+          const target = Number(countEl.dataset.tagTarget) || 0;
+          let rolling = false;
+          const roll = () => {
+            if (rolling) return;
+            rolling = true;
+            countUp(countEl, target, 0, 350);
+            window.setTimeout(() => (rolling = false), 380);
+          };
+          chip.addEventListener('mouseenter', roll);
+          chip.addEventListener('focusin', roll);
+        });
+      }
+    }
   }
+
+  document.addEventListener('astro:before-swap', clearTagTimer);
   document.addEventListener('astro:page-load', initTagIndex);
 </script>

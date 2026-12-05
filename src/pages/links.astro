@@ -4,7 +4,6 @@ import PageVisualStage from '../components/PageVisualStage.astro';
 import FloatingMainCard from '../components/FloatingMainCard.astro';
 import TechLinkDirectory from '../components/TechLinkDirectory.astro';
 import { site } from '../data/site';
-import { techLinks } from '../data/links';
 ---
 
 <BaseLayout title="Links" description={`${site.author} 常用的工具、社区和去处`}>
@@ -13,7 +12,7 @@ import { techLinks } from '../data/links';
     titleEn={site.pages.links.titleEn}
     description={site.pages.links.description}
     image={site.pageBackdrops.links || undefined}
-    meta={`${techLinks.length} 个链接 · 持续更新`}
+    meta="器物与同好 · 持续更新"
   />
   <div class="shell-container">
     <FloatingMainCard overlap="stage">

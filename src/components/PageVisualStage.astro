@@ -31,7 +31,7 @@ const metaSegments = meta
   ? meta
       .split(/(\d+)/)
       .filter(Boolean)
-      .map((part) => (/^\d+$/.test(part) ? { n: Number(part) } : { t: part }))
+      .map((part) => (/^(?:0|[1-9]\d*)$/.test(part) ? { n: Number(part) } : { t: part }))
   : [];
 ---
 

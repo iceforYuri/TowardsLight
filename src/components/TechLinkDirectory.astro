@@ -9,47 +9,673 @@ interface Props {
 
 const { compact = false } = Astro.props;
 const groups = linksByGroup();
+const nonEmptyGroups = groups.filter((g) => g.links.length > 0);
+
+type RingTone = 'accent' | 'contrast' | 'steel' | 'neutral';
+
+const toneLadders: Record<RingTone, readonly string[]> = {
+  accent: [
+    'var(--color-accent)',
+    'color-mix(in oklab, var(--color-accent) 62%, var(--color-card))',
+    'color-mix(in oklab, var(--color-accent) 42%, var(--color-card))',
+  ],
+  contrast: [
+    'var(--color-contrast)',
+    'color-mix(in oklab, var(--color-contrast) 72%, var(--color-card))',
+    'color-mix(in oklab, var(--color-contrast) 46%, var(--color-card))',
+  ],
+  steel: [
+    'var(--color-steel)',
+    'color-mix(in oklab, var(--color-steel) 68%, var(--color-card))',
+    'color-mix(in oklab, var(--color-steel) 46%, var(--color-card))',
+  ],
+  neutral: [
+    'color-mix(in oklab, var(--color-muted) 82%, var(--color-text))',
+    'color-mix(in oklab, var(--color-muted) 48%, var(--color-border))',
+    'color-mix(in oklab, var(--color-muted) 65%, var(--color-card))',
+  ],
+};
+
+const toneSeq: Record<RingTone, number> = {
+  accent: 0,
+  contrast: 0,
+  steel: 0,
+  neutral: 0,
+};
+
+// M3 圆润胶囊环几何参数 (viewBox 160x160, r=58, stroke-width=14, capR=7)
+const cx = 80;
+const cy = 80;
+const r = 58;
+const capR = 7;
+const baseGapPx = 7;
+const circumference = 2 * Math.PI * r;
+const nGroups = nonEmptyGroups.length;
+const totalLinks = nonEmptyGroups.reduce((s, g) => s + g.links.length, 0);
+const totalFeatured = nonEmptyGroups.reduce(
+  (s, g) => s + g.links.filter((l) => l.featured).length,
+  0,
+);
+const featuredGroupCount = nonEmptyGroups.filter((g) => g.links.some((l) => l.featured)).length;
+
+const effectiveGap =
+  nGroups <= 1
+    ? 0
+    : nGroups * (2 * capR + baseGapPx) < circumference - nGroups * 2
+      ? baseGapPx
+      : Math.max(2, (circumference - nGroups * (2 * capR + 2)) / nGroups);
+const slotOverhead = 2 * capR + effectiveGap;
+const freeBodyPx = Math.max(0, circumference - nGroups * slotOverhead);
+const padDeg = nGroups <= 1 ? 0 : ((capR + effectiveGap / 2) / circumference) * 360;
+
+const polar = (deg: number) => {
+  const rad = (deg * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+};
+
+let cursorDeg = -90;
+const ringMeta = nonEmptyGroups.map((g) => {
+  const rawTone = 'tone' in g && g.tone ? (g.tone as RingTone) : 'neutral';
+  const ladder = toneLadders[rawTone];
+  const idxInTone = toneSeq[rawTone]++;
+  const ringColor = ladder[idxInTone % ladder.length];
+  const featCount = g.links.filter((l) => l.featured).length;
+
+  let pathD = '';
+  let tx = '0.00';
+  let ty = '0.00';
+  if (nGroups > 1) {
+    const bodyPx = totalLinks > 0 ? (g.links.length / totalLinks) * freeBodyPx : freeBodyPx / nGroups;
+    const bodyDeg = Math.max(0.4, (bodyPx / circumference) * 360);
+    const startDeg = cursorDeg + padDeg;
+    const endDeg = startDeg + bodyDeg;
+    const midRad = (((startDeg + endDeg) / 2) * Math.PI) / 180;
+    cursorDeg += bodyDeg + 2 * padDeg;
+    const p1 = polar(startDeg);
+    const p2 = polar(endDeg);
+    const largeArc = bodyDeg > 180 ? 1 : 0;
+    pathD = `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+    tx = (Math.cos(midRad) * 3).toFixed(2);
+    ty = (Math.sin(midRad) * 3).toFixed(2);
+  }
+
+  return {
+    id: g.id,
+    label: g.label,
+    tone: rawTone,
+    ringColor,
+    totalCount: g.links.length,
+    featCount,
+    pathD,
+    tx,
+    ty,
+  };
+});
+
+const defaultLead = `常驻精选 ${totalFeatured} 处`;
+const defaultSub = `涵盖 ${nGroups} 个分域，点击弧段可按域筛选`;
+const defaultHint = '划过弧段或胶囊查看占比';
 ---
 
-<div class="tech-directory">
-  {
-    groups.map((group) => {
-      let links = group.links;
-      if (links.length === 0) return null;
-      if (compact) {
-        links = links.filter((l) => l.featured);
+{
+  compact ? (
+    <div class="tech-directory">
+      {groups.map((group) => {
+        const links = group.links.filter((l) => l.featured);
         if (links.length === 0) return null;
-      }
-      const featured = compact ? [] : links.filter((l) => l.featured);
-      const normal = compact ? links : links.filter((l) => !l.featured);
-      return (
-        <section class="link-group" data-tone={'tone' in group ? group.tone : undefined}>
-          <h2 class="group-title font-ui">
-            <span class="group-marker" aria-hidden="true" />
-            {group.label}
-            <span class="group-count font-mono">{links.length}</span>
-          </h2>
-          {featured.length > 0 && (
-            <div class="featured-grid">
-              {featured.map((link: TechLink) => (
-                <TechLinkCard link={link} />
-              ))}
-            </div>
-          )}
-          {normal.length > 0 && (
+        return (
+          <section class="link-group" data-tone={'tone' in group ? group.tone : undefined}>
+            <h2 class="group-title font-ui">
+              <span class="group-marker" aria-hidden="true" />
+              {group.label}
+              <span class="group-count font-mono">{links.length}</span>
+            </h2>
             <div class="row-list">
-              {normal.map((link: TechLink) => (
+              {links.map((link: TechLink) => (
                 <TechLinkRow link={link} />
               ))}
             </div>
-          )}
-        </section>
-      );
-    })
-  }
-</div>
+          </section>
+        );
+      })}
+    </div>
+  ) : (
+    <div
+      class="links-root"
+      data-links-root
+      data-total-links={totalLinks}
+      data-total-featured={totalFeatured}
+      data-total-groups={nGroups}
+      data-featured-groups={featuredGroupCount}
+    >
+      {nGroups > 0 && (
+        <div class="bento-57">
+          <div class="paper-card" data-glow="card" data-tone="accent" style="--enter-delay: 0ms">
+            <span class="card-glow-surface" aria-hidden="true"></span>
+            <span class="card-glow-border" aria-hidden="true"></span>
+            <div class="bento-top-row">
+              <span class="bento-eyebrow font-mono">器物版图</span>
+              <span class="since-pill font-mono tnum">{nGroups} 个分域</span>
+            </div>
+            <div class="ring-body">
+              <div class="ring-stage">
+                <svg
+                  class="ring-svg"
+                  viewBox="0 0 160 160"
+                  role="img"
+                  aria-label="链接分域构成圆润胶囊环状图"
+                >
+                  {ringMeta.map((g) => (
+                    <g
+                      class="ring-arc-group"
+                      data-ring-arc={g.id}
+                      data-group-label={g.label}
+                      data-total-count={g.totalCount}
+                      data-feat-count={g.featCount}
+                      style={`--tx: ${g.tx}px; --ty: ${g.ty}px;`}
+                      role="button"
+                      tabindex="0"
+                      aria-label={`筛选 ${g.label} 分组（共 ${g.totalCount} 处）`}
+                      aria-pressed="false"
+                    >
+                      {nGroups === 1 ? (
+                        <>
+                          <circle class="ring-arc-hit" cx={cx} cy={cy} r={r} />
+                          <circle
+                            class="ring-arc-vis"
+                            cx={cx}
+                            cy={cy}
+                            r={r}
+                            stroke={g.ringColor}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <path class="ring-arc-hit" d={g.pathD} />
+                          <path class="ring-arc-vis" d={g.pathD} stroke={g.ringColor} />
+                        </>
+                      )}
+                    </g>
+                  ))}
+                </svg>
+                <button
+                  type="button"
+                  class="ring-center-btn"
+                  data-ring-center
+                  aria-label="恢复查看全部分域链接"
+                  title="点击恢复全部"
+                >
+                  <span
+                    class="ring-center-num font-display tnum fade-slot"
+                    data-ring-num
+                    data-current-text={String(totalLinks)}
+                  >
+                    <span class="fade-live">{totalLinks}</span>
+                  </span>
+                  <span
+                    class="ring-center-label font-mono fade-slot"
+                    data-ring-label
+                    data-current-text="处收录"
+                  >
+                    <span class="fade-live">处收录</span>
+                  </span>
+                </button>
+              </div>
+              <div class="ring-aside">
+                <div
+                  class="ring-aside-lead font-display fade-slot"
+                  data-ring-lead
+                  data-current-text={defaultLead}
+                >
+                  <span class="fade-live">{defaultLead}</span>
+                </div>
+                <div
+                  class="ring-aside-sub font-mono fade-slot"
+                  data-ring-sub
+                  data-current-text={defaultSub}
+                >
+                  <span class="fade-live">{defaultSub}</span>
+                </div>
+                <div
+                  class="ring-hint font-mono fade-slot"
+                  data-ring-hint
+                  data-current-text={defaultHint}
+                >
+                  <span class="fade-live">{defaultHint}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="paper-card" data-glow="card" data-tone="contrast" style="--enter-delay: 40ms">
+            <span class="card-glow-surface" aria-hidden="true"></span>
+            <span class="card-glow-border" aria-hidden="true"></span>
+            <div class="bento-top-row">
+              <span class="bento-eyebrow font-mono">分域索引</span>
+              <div class="seg-tabs" role="group" aria-label="筛选精选链接">
+                <button
+                  type="button"
+                  class="seg-btn is-active"
+                  data-featured-toggle="all"
+                  aria-pressed="true"
+                >
+                  全部
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  data-featured-toggle="featured"
+                  aria-pressed="false"
+                >
+                  仅看精选
+                </button>
+              </div>
+            </div>
+            <div class="domain-pills">
+              <button
+                type="button"
+                class="domain-pill font-mono is-selected"
+                data-tone="neutral"
+                data-link-reset
+                aria-pressed="true"
+              >
+                <span class="tnum">全部 ({totalLinks})</span>
+              </button>
+              {ringMeta.map((g) => (
+                <button
+                  type="button"
+                  class="domain-pill font-mono"
+                  data-link-group-pill={g.id}
+                  data-tone={g.tone}
+                  style={`--dot-color: ${g.ringColor};`}
+                  aria-pressed="false"
+                >
+                  <span class="domain-dot" aria-hidden="true"></span>
+                  <span>{g.label}</span>
+                  <span class="tnum">{g.totalCount}</span>
+                </button>
+              ))}
+            </div>
+            <div class="right-card-foot font-mono tnum">
+              <span>共 {totalLinks} 处收录 · 精选 {totalFeatured} 处</span>
+              <span>点中环心或“全部”复原</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div class="filter-height-wrap" data-filter-wrap>
+        <div class="filter-sheet" data-filter-sheet>
+          <div class="tech-directory">
+            {nonEmptyGroups.map((group) => {
+              const links = group.links;
+              const featured = links.filter((l) => l.featured);
+              const normal = links.filter((l) => !l.featured);
+              return (
+                <div
+                  class="link-group-shell"
+                  data-link-group-shell={group.id}
+                  data-featured-count={featured.length}
+                >
+                  <section class="link-group" data-tone={'tone' in group ? group.tone : undefined}>
+                    <h2 class="group-title font-ui">
+                      <span class="group-marker" aria-hidden="true" />
+                      {group.label}
+                      <span class="group-count font-mono">{links.length}</span>
+                    </h2>
+                    {featured.length > 0 && (
+                      <div class="featured-grid">
+                        {featured.map((link: TechLink) => (
+                          <TechLinkCard link={link} />
+                        ))}
+                      </div>
+                    )}
+                    {normal.length > 0 && (
+                      <div class="row-list-wrap">
+                        <div class="row-list">
+                          {normal.map((link: TechLink) => (
+                            <TechLinkRow link={link} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 <style>
+  /* ============ 左环右签 (5:7 镜像双卡 + M3 圆润胶囊环) ============ */
+  .bento-57 {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .paper-card {
+    position: relative;
+    padding: 18px 20px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition:
+      box-shadow 0.25s ease,
+      border-color 0.25s ease;
+  }
+
+  .paper-card:hover {
+    box-shadow: var(--shadow-raised);
+  }
+
+  .paper-card[data-tone='accent'] {
+    --glow-color: var(--color-accent);
+  }
+
+  .paper-card[data-tone='contrast'] {
+    --glow-color: var(--color-contrast);
+  }
+
+  :global(html[data-typewriter='on']) [data-links-root] .paper-card {
+    opacity: 0;
+  }
+
+  :global(html[data-typewriter='on']) [data-links-root].ready .paper-card {
+    opacity: 1;
+    animation: links-card-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+    animation-delay: var(--enter-delay, 0ms);
+  }
+
+  @keyframes links-card-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  .bento-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .bento-eyebrow {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    letter-spacing: 0.08em;
+    color: var(--color-muted);
+  }
+
+  .since-pill {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+    border: 1px solid color-mix(in oklab, var(--color-accent) 26%, transparent);
+  }
+
+  .seg-tabs {
+    display: inline-flex;
+    gap: 3px;
+    padding: 3px;
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+  }
+
+  .seg-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .seg-btn:hover {
+    color: var(--color-text);
+  }
+
+  .seg-btn.is-active {
+    color: var(--color-accent-text);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+  }
+
+  .ring-body {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex: 1;
+  }
+
+  .ring-stage {
+    position: relative;
+    width: 146px;
+    height: 146px;
+    flex-shrink: 0;
+  }
+
+  .ring-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    display: block;
+  }
+
+  .ring-arc-group {
+    cursor: pointer;
+    outline: none;
+    transform: translate(0, 0);
+    transition:
+      transform 0.26s cubic-bezier(0.2, 0, 0, 1),
+      opacity 0.22s ease;
+  }
+
+  .ring-arc-vis {
+    fill: none;
+    stroke-width: 14;
+    stroke-linecap: round;
+    transition:
+      stroke-width 0.26s cubic-bezier(0.2, 0, 0, 1),
+      opacity 0.22s ease;
+  }
+
+  .ring-arc-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 26;
+    stroke-linecap: round;
+  }
+
+  .ring-arc-group.is-softened {
+    opacity: 0.34;
+  }
+
+  .ring-arc-group.is-dimmed {
+    opacity: 0.25;
+  }
+
+  .ring-arc-group.is-active {
+    opacity: 1;
+    transform: translate(var(--tx, 0px), var(--ty, 0px));
+  }
+
+  .ring-arc-group.is-active .ring-arc-vis,
+  .ring-arc-group:focus-visible .ring-arc-vis {
+    stroke-width: 15.5;
+  }
+
+  .ring-center-btn {
+    position: absolute;
+    inset: 31px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px;
+    transition: background-color 0.2s ease;
+  }
+
+  .ring-center-btn:hover {
+    background: color-mix(in oklab, var(--color-card) 75%, transparent);
+  }
+
+  .ring-center-btn .fade-slot {
+    place-items: center;
+    width: 100%;
+  }
+
+  .ring-center-num {
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--color-text);
+    min-height: 29px;
+    width: 100%;
+  }
+
+  .ring-center-label {
+    margin-top: 3px;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+    line-height: 1.3;
+    min-height: 18px;
+    width: 100%;
+  }
+
+  .ring-center-label > :global(.fade-live),
+  .ring-center-label > :global(.fade-ghost) {
+    max-width: 78px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ring-aside {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ring-aside-lead {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text);
+    line-height: 1.45;
+    min-height: 22px;
+  }
+
+  .ring-aside-sub {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+    line-height: 1.5;
+    min-height: 36px;
+  }
+
+  .ring-hint {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-accent-text);
+    min-height: 18px;
+  }
+
+  .domain-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .domain-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+    transition:
+      border-color 0.2s ease,
+      color 0.2s ease,
+      background-color 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .domain-pill[data-tone='accent'] {
+    --bt: var(--color-accent);
+  }
+  .domain-pill[data-tone='steel'] {
+    --bt: var(--color-steel);
+  }
+  .domain-pill[data-tone='contrast'] {
+    --bt: var(--color-contrast);
+  }
+  .domain-pill[data-tone='neutral'] {
+    --bt: var(--color-muted);
+  }
+
+  .domain-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dot-color, var(--bt));
+    flex-shrink: 0;
+  }
+
+  .domain-pill:hover,
+  .domain-pill:focus-visible,
+  .domain-pill.is-linked-hover,
+  .domain-pill.is-selected {
+    color: var(--color-text);
+    border-color: var(--bt);
+    background: color-mix(in oklab, var(--bt) 12%, var(--color-surface));
+    transform: translateY(-1px);
+  }
+
+  .right-card-foot {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-hairline);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* ============ 链接分组目录 ============ */
   .tech-directory {
     display: flex;
     flex-direction: column;
@@ -87,6 +713,10 @@ const groups = linksByGroup();
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
     gap: 14px;
+    margin-bottom: 0;
+  }
+
+  .featured-grid:has(+ .row-list-wrap:not(.is-filtered-out)) {
     margin-bottom: 10px;
   }
 
@@ -151,4 +781,241 @@ const groups = linksByGroup();
   .link-group[data-tone] :global(.tech-link-card:hover .card-external) {
     color: var(--gt);
   }
+
+  @media (max-width: 760px) {
+    .bento-57 {
+      grid-template-columns: 1fr;
+    }
+
+    .ring-body {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }
+  }
 </style>
+
+<script>
+  import '../scripts/glow-aura';
+  import { crossfadeSlot, runFadeThroughFilter } from '../scripts/filter-motion';
+
+  interface GroupMeta {
+    id: string;
+    label: string;
+    totalCount: number;
+    featCount: number;
+  }
+
+  let linksReadyTimer: number | undefined;
+
+  function clearLinksTimer() {
+    window.clearTimeout(linksReadyTimer);
+    linksReadyTimer = undefined;
+  }
+
+  function initLinksOverview() {
+    clearLinksTimer();
+    const root = document.querySelector<HTMLElement>('[data-links-root]');
+    if (!root) return;
+
+    linksReadyTimer = window.setTimeout(() => {
+      root.classList.add('ready');
+    }, 420);
+
+    if (root.dataset.linksBound === 'true') return;
+    root.dataset.linksBound = 'true';
+
+    const totalLinks = Number(root.dataset.totalLinks ?? '0') || 0;
+    const totalFeatured = Number(root.dataset.totalFeatured ?? '0') || 0;
+    const totalGroups = Number(root.dataset.totalGroups ?? '0') || 0;
+    const featuredGroupCount = Number(root.dataset.featuredGroups ?? '0') || 0;
+
+    const arcs = [...root.querySelectorAll<SVGGElement>('[data-ring-arc]')];
+    const pills = [...root.querySelectorAll<HTMLButtonElement>('[data-link-group-pill]')];
+    const resetBtn = root.querySelector<HTMLButtonElement>('[data-link-reset]');
+    const centerBtn = root.querySelector<HTMLButtonElement>('[data-ring-center]');
+    const featBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-featured-toggle]')];
+
+    const numEl = root.querySelector<HTMLElement>('[data-ring-num]');
+    const lblEl = root.querySelector<HTMLElement>('[data-ring-label]');
+    const leadEl = root.querySelector<HTMLElement>('[data-ring-lead]');
+    const subEl = root.querySelector<HTMLElement>('[data-ring-sub]');
+    const hintEl = root.querySelector<HTMLElement>('[data-ring-hint]');
+
+    const wrap = root.querySelector<HTMLElement>('[data-filter-wrap]');
+    const sheet = root.querySelector<HTMLElement>('[data-filter-sheet]');
+    const blocks = [...root.querySelectorAll<HTMLElement>('[data-link-group-shell]')];
+    const subWraps = [...root.querySelectorAll<HTMLElement>('.row-list-wrap')];
+
+    const groupMap = new Map<string, GroupMeta>();
+    for (const arc of arcs) {
+      const id = arc.dataset.ringArc ?? '';
+      groupMap.set(id, {
+        id,
+        label: arc.dataset.groupLabel ?? id,
+        totalCount: Number(arc.dataset.totalCount ?? '0') || 0,
+        featCount: Number(arc.dataset.featCount ?? '0') || 0,
+      });
+    }
+
+    let activeGroup: string | null = null;
+    let hoveredGroup: string | null = null;
+    let featuredOnly = false;
+
+    const syncChrome = () => {
+      const focusId = hoveredGroup || activeGroup;
+
+      for (const arc of arcs) {
+        const id = arc.dataset.ringArc ?? '';
+        const featCount = Number(arc.dataset.featCount ?? '0') || 0;
+        const isZeroInFeat = featuredOnly && featCount === 0;
+        const isFocus = focusId === id;
+        const isSoft = !!focusId && !isFocus;
+
+        arc.classList.toggle('is-active', isFocus);
+        arc.classList.toggle('is-dimmed', isZeroInFeat && !isFocus);
+        arc.classList.toggle('is-softened', isSoft && !isZeroInFeat);
+        arc.setAttribute('aria-pressed', String(activeGroup === id));
+      }
+
+      for (const pill of pills) {
+        const id = pill.dataset.linkGroupPill ?? '';
+        const selected = activeGroup === id;
+        pill.classList.toggle('is-selected', selected);
+        pill.classList.toggle('is-linked-hover', hoveredGroup === id && !selected);
+        pill.setAttribute('aria-pressed', String(selected));
+      }
+
+      if (resetBtn) {
+        resetBtn.classList.toggle('is-selected', !activeGroup);
+        resetBtn.setAttribute('aria-pressed', String(!activeGroup));
+      }
+
+      for (const btn of featBtns) {
+        const active = (btn.dataset.featuredToggle === 'featured') === featuredOnly;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      }
+
+      if (focusId) {
+        const g = groupMap.get(focusId);
+        if (g) {
+          const showVal = featuredOnly ? g.featCount : g.totalCount;
+          const denom = featuredOnly ? Math.max(1, totalFeatured) : Math.max(1, totalLinks);
+          const pct = Math.round((showVal / denom) * 100);
+          const lblText = featuredOnly
+            ? g.featCount > 0
+              ? `${g.label} · ${pct}%`
+              : `${g.label} · 无精选`
+            : `${g.label} · ${pct}%`;
+          const leadText = `${g.label} · 收录 ${g.totalCount} 处`;
+          const subText = `精选 ${g.featCount} 处 · 占全站${featuredOnly ? '精选' : '收录'} ${pct}%`;
+          const hintText =
+            activeGroup === focusId ? '已筛选当前分域 · 再点一次复原' : '点击即可筛选该分域';
+
+          crossfadeSlot(numEl, String(showVal));
+          crossfadeSlot(lblEl, lblText);
+          crossfadeSlot(leadEl, leadText);
+          crossfadeSlot(subEl, subText);
+          crossfadeSlot(hintEl, hintText);
+        }
+      } else {
+        const numText = String(featuredOnly ? totalFeatured : totalLinks);
+        const lblText = featuredOnly ? '常驻精选' : '处收录';
+        const leadText = featuredOnly
+          ? `仅展示精选 ${totalFeatured} 处`
+          : `常驻精选 ${totalFeatured} 处`;
+        const subText = featuredOnly
+          ? `涉及 ${featuredGroupCount} 个分域，已收起常规条目`
+          : `涵盖 ${totalGroups} 个分域，点击弧段可按域筛选`;
+        const hintText = featuredOnly ? '切换“全部”或点选弧段查看' : '划过弧段或胶囊查看占比';
+
+        crossfadeSlot(numEl, numText);
+        crossfadeSlot(lblEl, lblText);
+        crossfadeSlot(leadEl, leadText);
+        crossfadeSlot(subEl, subText);
+        crossfadeSlot(hintEl, hintText);
+      }
+    };
+
+    const runFilter = () => {
+      syncChrome();
+      runFadeThroughFilter({
+        wrap,
+        sheet,
+        blocks,
+        subWraps,
+        shouldShowBlock: (shell) => {
+          const gid = shell.dataset.linkGroupShell ?? '';
+          const featCount = Number(shell.dataset.featuredCount ?? '0') || 0;
+          const matchGroup = !activeGroup || gid === activeGroup;
+          const matchFeatured = !featuredOnly || featCount > 0;
+          return matchGroup && matchFeatured;
+        },
+        shouldShowSub: () => !featuredOnly,
+      });
+    };
+
+    const bindHover = (el: Element, gid: string) => {
+      el.addEventListener('mouseenter', () => {
+        hoveredGroup = gid;
+        syncChrome();
+      });
+      el.addEventListener('mouseleave', () => {
+        if (hoveredGroup === gid) hoveredGroup = null;
+        syncChrome();
+      });
+      el.addEventListener('focus', () => {
+        hoveredGroup = gid;
+        syncChrome();
+      });
+      el.addEventListener('blur', () => {
+        if (hoveredGroup === gid) hoveredGroup = null;
+        syncChrome();
+      });
+    };
+
+    const toggleGroup = (gid: string) => {
+      activeGroup = activeGroup === gid ? null : gid;
+      runFilter();
+    };
+
+    for (const arc of arcs) {
+      const gid = arc.dataset.ringArc ?? '';
+      bindHover(arc, gid);
+      arc.addEventListener('click', () => toggleGroup(gid));
+      arc.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleGroup(gid);
+        }
+      });
+    }
+
+    for (const pill of pills) {
+      const gid = pill.dataset.linkGroupPill ?? '';
+      bindHover(pill, gid);
+      pill.addEventListener('click', () => toggleGroup(gid));
+    }
+
+    const clearGroupFilter = () => {
+      if (!activeGroup) return;
+      activeGroup = null;
+      runFilter();
+    };
+    centerBtn?.addEventListener('click', clearGroupFilter);
+    resetBtn?.addEventListener('click', clearGroupFilter);
+
+    for (const btn of featBtns) {
+      btn.addEventListener('click', () => {
+        const wantFeat = btn.dataset.featuredToggle === 'featured';
+        if (featuredOnly === wantFeat) return;
+        featuredOnly = wantFeat;
+        runFilter();
+      });
+    }
+  }
+
+  document.addEventListener('astro:before-swap', clearLinksTimer);
+  document.addEventListener('astro:page-load', initLinksOverview);
+</script>
