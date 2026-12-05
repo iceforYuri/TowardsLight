@@ -16,7 +16,8 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
 ---
 
 <article class="post-item" data-variant={variant === 'archive' ? 'archive' : undefined}>
-  <div class="post-item-link">
+  <div class="post-item-link" data-glow="row">
+    <span class="post-glow-surface" aria-hidden="true"></span>
     <time class="post-date font-mono" datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
     <div class="post-main">
       <h3 class="post-title">
@@ -58,6 +59,10 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
   }
 
   .post-item-link {
+    position: relative;
+    isolation: isolate;
+    --mx: 50%;
+    --my: 50%;
     display: flex;
     align-items: baseline;
     gap: clamp(16px, 3vw, 32px);
@@ -68,7 +73,28 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
   }
 
   .post-item-link:hover {
-    background: var(--color-surface-raised);
+    background: color-mix(in oklab, var(--color-surface-raised) 65%, transparent);
+  }
+
+  /* 悬停背景追光:位于内容与拉伸链接之下,不影响原有横线与标题下划线 */
+  .post-glow-surface {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    opacity: 0;
+    background: radial-gradient(
+      380px 150px at var(--mx) var(--my),
+      color-mix(in oklab, var(--color-accent) var(--glow-spot-alpha), transparent),
+      transparent 74%
+    );
+    transition: opacity 0.28s ease;
+  }
+
+  .post-item-link:hover .post-glow-surface,
+  .post-item-link:focus-within .post-glow-surface {
+    opacity: 1;
   }
 
   .post-date {
@@ -220,6 +246,7 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
     left: 0;
     top: 8px;
     bottom: 8px;
+    z-index: 2;
     width: 3px;
     border-radius: 2px;
     background: var(--color-accent);
@@ -234,9 +261,17 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
     transition: transform 0.18s cubic-bezier(0.22, 0.61, 0.36, 1);
   }
 
-  /* 归档行悬停底色:极淡珊瑚余温 */
+  .post-item[data-variant='archive'] .post-glow-surface {
+    background: radial-gradient(
+      340px 110px at var(--mx) var(--my),
+      color-mix(in oklab, var(--color-accent) var(--glow-spot-alpha), transparent),
+      transparent 74%
+    );
+  }
+
+  /* 归档行悬停底色:柔化铺底让追光更通透 */
   .post-item[data-variant='archive'] .post-item-link:hover {
-    background: color-mix(in oklab, var(--color-accent-soft) 65%, var(--color-surface-raised));
+    background: color-mix(in oklab, var(--color-surface-raised) 60%, transparent);
   }
 
   /* 辉光只落在标题上:亮白光带经 background-clip:text 贴着字形扫过,
@@ -298,3 +333,7 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
     }
   }
 </style>
+
+<script>
+  import '../scripts/glow-aura';
+</script>

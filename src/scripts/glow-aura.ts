@@ -1,15 +1,18 @@
 /**
  * 追光色块与局部流光边:
- * 为 [data-glow="card"] (邻近感应 64px) 与 [data-glow="chip"] (邻近感应 44px)
- * 按指针坐标实时写入 --mx / --my / --prox,仅更新感应半径内的节点与刚离开半径的节点。
+ * 为 [data-glow="card"] (邻近感应 64px)、[data-glow="chip"] (邻近感应 44px) 与
+ * [data-glow="row"] (邻近感应 32px) 按指针坐标实时写入 --mx / --my / --prox,
+ * 仅更新感应半径内的节点与刚离开半径的节点。
  * 尊重 prefers-reduced-motion: reduce,触控指针不触发持续追踪。
  */
 
 const CARD_REACH = 64;
 const CHIP_REACH = 44;
+const ROW_REACH = 32;
 
 let cards: HTMLElement[] = [];
 let chips: HTMLElement[] = [];
+let rows: HTMLElement[] = [];
 const litNodes = new Set<HTMLElement>();
 
 let bound = false;
@@ -23,6 +26,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 function refreshTargets() {
   cards = [...document.querySelectorAll<HTMLElement>('[data-glow="card"]')];
   chips = [...document.querySelectorAll<HTMLElement>('[data-glow="chip"]')];
+  rows = [...document.querySelectorAll<HTMLElement>('[data-glow="row"]')];
 }
 
 function resetLit() {
@@ -55,6 +59,7 @@ function flushFrame() {
   if (!pointerActive || reduceMotion.matches) return;
   for (const card of cards) updateNode(card, lastX, lastY, CARD_REACH);
   for (const chip of chips) updateNode(chip, lastX, lastY, CHIP_REACH);
+  for (const row of rows) updateNode(row, lastX, lastY, ROW_REACH);
 }
 
 function scheduleUpdate() {
