@@ -1,15 +1,65 @@
 ---
 /**
- * 正文图片灯箱:点击 .prose 内的图片放大查看。
- * 无依赖;ESC / 点击任意处关闭;打开时锁定页面滚动,关闭后焦点归还。
+ * 正文大图灯箱:同时支持 .prose 内的图片与 Mermaid 矢量图放大查看。
+ * - 图片:点击任意处 / ESC 关闭;
+ * - Mermaid:内置缩放 (+/- / 适配 / Ctrl+滚轮) 与拖拽平移,点遮罩背景或 ESC 关闭;
+ * - 打开时锁定页面滚动,关闭后归还焦点并清理克隆节点。
  */
 ---
 
-<div class="lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="放大查看图片">
-  <figure class="lightbox-figure">
+<div
+  class="lightbox"
+  data-lightbox
+  data-mode="image"
+  hidden
+  role="dialog"
+  aria-modal="true"
+  aria-label="放大查看内容"
+>
+  <figure class="lightbox-figure" data-lightbox-img-wrap>
     <img data-lightbox-img alt="" decoding="async" />
     <figcaption class="lightbox-caption font-mono" data-lightbox-caption></figcaption>
   </figure>
+
+  <div class="lightbox-diagram" data-lightbox-diagram hidden>
+    <div class="lb-bar">
+      <div class="lb-title-group">
+        <span class="lb-badge font-mono">MERMAID · 矢量视图</span>
+        <span class="lb-tip font-mono">拖拽可平移 · ⌘/Ctrl + 滚轮缩放</span>
+      </div>
+      <div class="lb-controls">
+        <button type="button" class="lb-btn font-mono" data-lb-zoom="-" aria-label="缩小" title="缩小 (-)">
+          -
+        </button>
+        <span class="lb-pct font-mono tnum" data-lb-pct>100%</span>
+        <button type="button" class="lb-btn font-mono" data-lb-zoom="+" aria-label="放大" title="放大 (+)">
+          +
+        </button>
+        <button type="button" class="lb-btn lb-btn-fit font-ui" data-lb-zoom="fit" title="适配窗口 (0)">
+          适配
+        </button>
+        <button type="button" class="lb-btn lb-btn-close" data-lb-close aria-label="关闭大图" title="关闭 (Esc)">
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="lb-stage" data-lb-stage>
+      <div class="lb-svg-host" data-lb-svg-host></div>
+    </div>
+  </div>
 </div>
 
 <style>
@@ -20,7 +70,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: clamp(16px, 5vw, 64px);
+    padding: clamp(16px, 4vw, 48px);
     background: rgba(12, 14, 11, 0.74);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
@@ -31,7 +81,9 @@
 
   /* display:flex 会压过 [hidden] 的 UA 样式,必须显式补回;
      否则灯箱透明常驻,拦截全页点击且 close() 因 hidden=true 提前返回 */
-  .lightbox[hidden] {
+  .lightbox[hidden],
+  .lightbox-figure[hidden],
+  .lightbox-diagram[hidden] {
     display: none;
   }
 
@@ -72,53 +124,365 @@
     display: none;
   }
 
+  /* Mermaid 放大橱窗:温润宣纸底 + 独立顶栏 + 可拖拽平铺画布 */
+  .lightbox-diagram {
+    display: flex;
+    flex-direction: column;
+    width: min(1140px, 94vw);
+    height: min(86vh, 800px);
+    border-radius: var(--radius-lg);
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    box-shadow: 0 32px 96px rgba(0, 0, 0, 0.46);
+    overflow: hidden;
+    cursor: default;
+    transform: scale(0.97);
+    transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  .lightbox.open .lightbox-diagram {
+    transform: scale(1);
+  }
+
+  .lb-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface-raised);
+    flex-shrink: 0;
+  }
+
+  .lb-title-group {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .lb-badge {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    letter-spacing: 0.08em;
+    color: var(--color-contrast);
+  }
+
+  .lb-tip {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+
+  .lb-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .lb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    padding-inline: 8px;
+    border-radius: 7px;
+    border: 1px solid var(--color-border);
+    background: var(--color-card);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-label);
+    transition:
+      border-color 0.18s ease,
+      color 0.18s ease,
+      background-color 0.18s ease;
+  }
+
+  .lb-btn:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+
+  .lb-btn-fit {
+    font-size: var(--text-xs);
+  }
+
+  .lb-pct {
+    min-width: 44px;
+    text-align: center;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-label);
+    color: var(--color-muted);
+  }
+
+  /* margin: auto 对单子节点在小于视口时居中,大于视口时不截断左/上溢出边界 */
+  .lb-stage {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    padding: 28px;
+    background: var(--color-well);
+    cursor: grab;
+    user-select: none;
+  }
+
+  .lb-stage.is-dragging {
+    cursor: grabbing;
+  }
+
+  .lb-svg-host {
+    margin: auto;
+    flex-shrink: 0;
+  }
+
+  .lb-svg-host :global(svg) {
+    display: block;
+    max-width: none;
+  }
+
+  @media (max-width: 640px) {
+    .lb-tip {
+      display: none;
+    }
+
+    .lightbox-diagram {
+      width: 96vw;
+      height: 82vh;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .lightbox,
-    .lightbox-figure {
+    .lightbox-figure,
+    .lightbox-diagram {
       transition: none;
     }
   }
 </style>
 
 <script>
+  let lbCtrl: AbortController | undefined;
+
   function initLightbox() {
+    lbCtrl?.abort();
     const box = document.querySelector<HTMLElement>('[data-lightbox]');
+    const imgWrap = box?.querySelector<HTMLElement>('[data-lightbox-img-wrap]');
     const img = box?.querySelector<HTMLImageElement>('[data-lightbox-img]');
     const cap = box?.querySelector<HTMLElement>('[data-lightbox-caption]');
-    if (!box || !img || !cap) return;
-    if (box.dataset.bound === '1') return;
-    box.dataset.bound = '1';
+    const diagWrap = box?.querySelector<HTMLElement>('[data-lightbox-diagram]');
+    const stage = box?.querySelector<HTMLElement>('[data-lb-stage]');
+    const svgHost = box?.querySelector<HTMLElement>('[data-lb-svg-host]');
+    const pctEl = box?.querySelector<HTMLElement>('[data-lb-pct]');
+    if (!box || !imgWrap || !img || !cap || !diagWrap || !stage || !svgHost || !pctEl) return;
+
+    lbCtrl = new AbortController();
+    const signal = lbCtrl.signal;
 
     let lastFocus: Element | null = null;
+    let mode: 'image' | 'mermaid' = 'image';
+    let closeTimer: number | undefined;
+    let natW = 0;
+    let natH = 0;
+    let fitScale = 1;
+    let curScale = 1;
+    let activeSvg: SVGSVGElement | null = null;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    function open(src: string, alt: string) {
-      lastFocus = document.activeElement;
-      img!.src = src;
-      img!.alt = alt;
-      cap!.textContent = alt;
-      box!.hidden = false;
-      requestAnimationFrame(() => box!.classList.add('open'));
-      document.documentElement.style.overflow = 'hidden';
-    }
+    const applyScale = (next: number) => {
+      if (!activeSvg || !natW || !natH) return;
+      curScale = Math.min(3, Math.max(0.4, Math.round(next * 100) / 100));
+      const w = (natW * curScale).toFixed(1);
+      const h = (natH * curScale).toFixed(1);
+      activeSvg.setAttribute('width', w);
+      activeSvg.setAttribute('height', h);
+      activeSvg.style.width = `${w}px`;
+      activeSvg.style.height = `${h}px`;
+      pctEl.textContent = `${Math.round(curScale * 100)}%`;
+    };
 
-    function close() {
-      if (box!.hidden) return;
-      box!.classList.remove('open');
+    const reveal = () => {
+      window.clearTimeout(closeTimer);
+      box.hidden = false;
+      requestAnimationFrame(() => box.classList.add('open'));
+      document.documentElement.style.overflow = 'hidden';
+    };
+
+    const openImage = (src: string, alt: string) => {
+      mode = 'image';
+      box.dataset.mode = 'image';
+      box.setAttribute('aria-label', '放大查看图片');
+      diagWrap.hidden = true;
+      imgWrap.hidden = false;
+      svgHost.innerHTML = '';
+      activeSvg = null;
+
+      lastFocus = document.activeElement;
+      img.src = src;
+      img.alt = alt;
+      cap.textContent = alt;
+      reveal();
+    };
+
+    const openMermaid = (fig: HTMLElement) => {
+      const isDark = document.documentElement.dataset.theme === 'dark';
+      const srcSvg =
+        fig.querySelector<SVGSVGElement>(isDark ? '.mermaid-svg-dark svg' : '.mermaid-svg-light svg') ??
+        fig.querySelector<SVGSVGElement>('.mermaid-svg svg');
+      if (!srcSvg) return;
+
+      const vbAttr = srcSvg.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+      if (vbAttr && vbAttr.length === 4 && vbAttr[2] > 0 && vbAttr[3] > 0) {
+        natW = vbAttr[2];
+        natH = vbAttr[3];
+      } else {
+        const rect = srcSvg.getBoundingClientRect();
+        natW = rect.width || 640;
+        natH = rect.height || 360;
+      }
+
+      mode = 'mermaid';
+      box.dataset.mode = 'mermaid';
+      box.setAttribute('aria-label', '放大查看流程图');
+      imgWrap.hidden = true;
+      diagWrap.hidden = false;
+      img.src = '';
+
+      // 替换 SVG root ID 后再克隆,防止与正文中同图 SVG 的 <style>/<marker> 选择器冲突
+      const origId = srcSvg.id;
+      svgHost.innerHTML = origId ? srcSvg.outerHTML.replaceAll(origId, `${origId}-lb`) : srcSvg.outerHTML;
+      activeSvg = svgHost.querySelector<SVGSVGElement>('svg');
+      if (!activeSvg) return;
+      activeSvg.style.maxWidth = 'none';
+
+      lastFocus = document.activeElement;
+      box.hidden = false;
+      const availW = Math.max(240, stage.clientWidth - 56);
+      const availH = Math.max(200, stage.clientHeight - 56);
+      fitScale = Math.min(availW / natW, availH / natH, 1.5);
+      // 大图保底清晰字号(0.9x),小图适度放大到 1.35x~1.5x
+      const initialScale = Math.min(1.5, Math.max(fitScale, 0.9));
+      applyScale(initialScale);
+      stage.scrollTop = 0;
+      stage.scrollLeft = 0;
+      reveal();
+    };
+
+    const close = () => {
+      if (box.hidden) return;
+      box.classList.remove('open');
       document.documentElement.style.overflow = '';
       const done = () => {
-        box!.hidden = true;
-        img!.src = '';
+        box.hidden = true;
+        img.src = '';
+        svgHost.innerHTML = '';
+        activeSvg = null;
       };
       if (reduceMotion) done();
-      else window.setTimeout(done, 240);
+      else closeTimer = window.setTimeout(done, 240);
       if (lastFocus instanceof HTMLElement) lastFocus.focus();
+    };
+
+    if (box.dataset.bound !== '1') {
+      box.dataset.bound = '1';
+
+      box.addEventListener('click', (e) => {
+        if (mode === 'mermaid' && e.target !== box) return;
+        close();
+      });
+
+      box.querySelector('[data-lb-close]')?.addEventListener('click', close);
+
+      box.querySelectorAll<HTMLButtonElement>('[data-lb-zoom]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.lbZoom;
+          if (act === '+') applyScale(curScale + 0.2);
+          else if (act === '-') applyScale(curScale - 0.2);
+          else if (act === 'fit') applyScale(fitScale);
+        });
+      });
+
+      stage.addEventListener(
+        'wheel',
+        (e) => {
+          if (mode !== 'mermaid' || (!e.ctrlKey && !e.metaKey)) return;
+          e.preventDefault();
+          applyScale(curScale + (e.deltaY < 0 ? 0.15 : -0.15));
+        },
+        { passive: false },
+      );
+
+      // 桌面端拖拽平移(触控走原生溢出滚动)
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let startSL = 0;
+      let startST = 0;
+
+      stage.addEventListener('pointerdown', (e) => {
+        if (mode !== 'mermaid' || e.pointerType === 'touch' || e.button !== 0) return;
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startSL = stage.scrollLeft;
+        startST = stage.scrollTop;
+        stage.classList.add('is-dragging');
+      });
+
+      window.addEventListener(
+        'pointermove',
+        (e) => {
+          if (!dragging) return;
+          stage.scrollLeft = startSL - (e.clientX - startX);
+          stage.scrollTop = startST - (e.clientY - startY);
+        },
+        { signal },
+      );
+
+      const stopDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        stage.classList.remove('is-dragging');
+      };
+      window.addEventListener('pointerup', stopDrag, { signal });
+      window.addEventListener('pointercancel', stopDrag, { signal });
     }
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') close();
-    });
-    box.addEventListener('click', close);
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (box.hidden) return;
+        if (e.key === 'Escape') {
+          close();
+          return;
+        }
+        if (mode !== 'mermaid') return;
+        if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          applyScale(curScale + 0.2);
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          applyScale(curScale - 0.2);
+        } else if (e.key === '0') {
+          e.preventDefault();
+          applyScale(fitScale);
+        }
+      },
+      { signal },
+    );
+
+    document.addEventListener(
+      'lightbox:open-mermaid',
+      (e) => {
+        const fig = (e as CustomEvent<{ figure?: HTMLElement }>).detail?.figure;
+        if (fig) openMermaid(fig);
+      },
+      { signal },
+    );
 
     // 正文图片:可点击、可键盘触发;data-zoom-bound 防视图转场后重复绑定
     document
@@ -131,7 +495,7 @@
         // 加载失败的图(naturalWidth 为 0)不放大,避免灯箱里只剩 alt 文本
         const tryOpen = () => {
           if (el.complete && el.naturalWidth === 0) return;
-          open(el.currentSrc || el.src, el.alt ?? '');
+          openImage(el.currentSrc || el.src, el.alt ?? '');
         };
         el.addEventListener('click', tryOpen);
         el.addEventListener('keydown', (e) => {
@@ -142,7 +506,14 @@
         });
       });
 
-    document.addEventListener('astro:before-swap', close);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        close();
+        lbCtrl?.abort();
+      },
+      { signal },
+    );
   }
 
   document.addEventListener('astro:page-load', initLightbox);

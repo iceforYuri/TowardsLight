@@ -1,12 +1,43 @@
 /**
- * mermaid 图/代码切换:工具排单一图标钮切换 data-view(图标随状态换面),
- * 复制键直接拷贝图源。视图构建期已就绪,切换纯显隐,零重算。
+ * mermaid 交互控制器:
+ * - 工具排图标钮切换 data-view(图/源码)与复制图源;
+ * - 点击图画布或右上角放大按钮触发灯箱放大查看。
  */
 export function initMermaidFigures(): void {
   document
     .querySelectorAll<HTMLElement>('.mermaid-figure:not([data-mmd-bound])')
     .forEach((fig) => {
       fig.dataset.mmdBound = '1';
+
+      const openZoom = () => {
+        if (fig.dataset.view === 'code') return;
+        document.dispatchEvent(
+          new CustomEvent('lightbox:open-mermaid', {
+            detail: { figure: fig },
+          }),
+        );
+      };
+
+      const canvas = fig.querySelector<HTMLElement>('.mermaid-canvas');
+      if (canvas) {
+        canvas.setAttribute('role', 'button');
+        canvas.setAttribute('tabindex', '0');
+        canvas.setAttribute('aria-label', '放大查看流程图');
+        canvas.title = '点击放大查看';
+        canvas.addEventListener('click', () => {
+          if (window.getSelection()?.toString()) return;
+          openZoom();
+        });
+        canvas.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openZoom();
+          }
+        });
+      }
+
+      const zoomBtn = fig.querySelector<HTMLButtonElement>('.mmd-zoom');
+      zoomBtn?.addEventListener('click', openZoom);
 
       const toggle = fig.querySelector<HTMLButtonElement>('.mmd-toggle');
       toggle?.addEventListener('click', () => {

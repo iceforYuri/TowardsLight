@@ -352,8 +352,8 @@
   border-color: var(--color-contrast);
 }
 
-/* ── mermaid 图(构建期渲染,手绘风)──
-   一条工具排收在图右上角:徽章 + 图/代码切换(图标) + 复制;
+/* ── mermaid 图(构建期渲染,清爽微圆角矢量线)──
+   一条工具排收在图右上角:徽章 + 放大查看 + 图/代码切换 + 复制;
    代码视图的 pre 去掉自身边框与徽章,避免卡中卡 */
 .prose .mermaid-figure {
   position: relative;
@@ -362,6 +362,9 @@
   border-radius: var(--radius-block);
   background: var(--color-well);
   box-shadow: var(--shadow-well);
+}
+.prose .mermaid-figure[data-view='code'] .mmd-zoom {
+  display: none;
 }
 .prose .mermaid-chrome {
   position: absolute;
@@ -437,11 +440,20 @@
 
 .prose .mermaid-canvas {
   padding: 2.6em 1.3em 1.2em; /* 顶部让出工具排 */
-  display: flex;
-  justify-content: center;
   overflow-x: auto;
+  border-radius: inherit;
+  cursor: zoom-in;
+  transition: background-color 0.2s ease;
+}
+.prose .mermaid-canvas:hover {
+  background: color-mix(in oklab, var(--color-surface-raised) 50%, transparent);
+}
+/* 给予完整容器宽度,避免 flex 容器把 width="100%" SVG 折叠成 300px 默认宽 */
+.prose .mermaid-svg {
+  width: 100%;
 }
 .prose .mermaid-canvas svg {
+  margin-inline: auto;
   max-width: 100%;
   height: auto;
 }
