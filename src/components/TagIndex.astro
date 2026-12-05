@@ -75,8 +75,11 @@ const popDelay = (name: string) => {
             <a
               href={u(`/tags/${encodeURIComponent(tag)}`)}
               class="tag-chip"
+              data-glow="chip"
               style={`--heat-pct: ${heat}%; --pop-delay: ${popDelay(tag)}ms`}
             >
+              <span class="tag-glow-bg" aria-hidden="true"></span>
+              <span class="tag-glow-rim" aria-hidden="true"></span>
               <Icon name="tag" size={13} class="chip-tag-icon" />
               <span class="tag-name">{tag}</span>
               <span class="tag-count font-mono">{count}</span>
@@ -142,22 +145,23 @@ const popDelay = (name: string) => {
   }
 
   .tag-chip {
+    position: relative;
     display: inline-flex;
     align-items: baseline;
     gap: 7px;
     padding: 8px 15px;
-    /* 柔光玻璃:半透明底 + 背景模糊,热度色相只留在边框与图标上 */
-    background: color-mix(in oklab, var(--color-surface-raised) 62%, transparent);
-    -webkit-backdrop-filter: blur(10px) saturate(1.2);
-    backdrop-filter: blur(10px) saturate(1.2);
+    background: var(--color-surface-raised);
     /* 热度色相:靛蓝 → 青 → 绿 → 黄 → 橙 → 褐红(longer hue 绕色轮长路),
-       明度彩度不变保持同一色系;图标实色,边框 48% 混合 */
+       明度彩度不变保持同一色系 */
     --heat-hue: color-mix(
       in oklch longer hue,
       var(--color-accent) var(--heat-pct, 0%),
       var(--color-cold)
     );
-    border: 1px solid color-mix(in oklab, var(--heat-hue) 48%, var(--color-border));
+    --mx: 50%;
+    --my: 50%;
+    --prox: 0;
+    border: 1px solid color-mix(in oklab, var(--heat-hue) 34%, var(--color-border));
     border-radius: 999px;
     color: var(--color-text);
     font-family: var(--font-ui);
@@ -165,16 +169,67 @@ const popDelay = (name: string) => {
     font-weight: var(--weight-label);
     max-width: 100%;
     transition:
-      border-color 0.2s ease,
-      background-color 0.2s ease,
-      transform 0.2s ease;
+      border-color 0.22s ease,
+      background-color 0.22s ease,
+      box-shadow 0.25s ease,
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .tag-chip:hover {
-    /* 同色淡底:吃自己的热度色,冷标签泛淡蓝、热标签泛淡珊瑚,不再统一跳珊瑚 */
-    border-color: var(--heat-hue);
-    background: color-mix(in oklab, var(--heat-hue) 14%, transparent);
-    transform: translateY(-1px);
+  .tag-chip > :not(.tag-glow-bg):not(.tag-glow-rim) {
+    position: relative;
+    z-index: 2;
+  }
+
+  .tag-glow-bg {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    background: radial-gradient(
+      105px circle at var(--mx) var(--my),
+      color-mix(in oklab, var(--heat-hue) var(--glow-chip-alpha), transparent),
+      transparent 74%
+    );
+    transition: opacity 0.25s ease;
+  }
+
+  .tag-glow-rim {
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1.5px;
+    pointer-events: none;
+    z-index: 1;
+    opacity: calc(var(--prox, 0) * 0.92);
+    background: radial-gradient(
+      90px circle at var(--mx) var(--my),
+      color-mix(in oklab, var(--heat-hue) var(--glow-chip-rim-alpha), transparent),
+      transparent 74%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    transition: opacity 0.22s ease;
+  }
+
+  .tag-chip:hover,
+  .tag-chip:focus-visible {
+    transform: translateY(-1.5px);
+    box-shadow: 0 6px 18px -6px color-mix(in oklab, var(--heat-hue) 40%, transparent);
+  }
+
+  .tag-chip:hover .tag-glow-bg,
+  .tag-chip:focus-visible .tag-glow-bg,
+  .tag-chip:hover .tag-glow-rim,
+  .tag-chip:focus-visible .tag-glow-rim {
+    opacity: 1;
   }
 
   /* 小标签图标:沿热度色相路线,冷标签靛蓝、热标签褐红 */
@@ -195,6 +250,12 @@ const popDelay = (name: string) => {
     font-size: var(--text-xs);
     font-weight: var(--weight-label);
     color: var(--color-muted);
+    transition: color 0.22s ease;
+  }
+
+  .tag-chip:hover .tag-count,
+  .tag-chip:focus-visible .tag-count {
+    color: var(--heat-hue);
   }
 
   /* 冒泡入场:JS+动效允许时先隐藏，转场结束后由 .ready 触发，
@@ -225,22 +286,36 @@ const popDelay = (name: string) => {
   .tag-cloud.view-list .tag-chip {
     width: 100%;
     justify-content: space-between;
-    border-radius: 0;
+    border-radius: var(--radius-sm);
     border: none;
     border-bottom: 1px solid var(--color-border);
     background: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    padding: 13px 6px;
+    box-shadow: none;
+    padding: 13px 10px;
   }
 
-  .tag-cloud.view-list .tag-chip:hover {
+  .tag-cloud.view-list .tag-glow-rim {
+    display: none;
+  }
+
+  .tag-cloud.view-list .tag-glow-bg {
+    background: radial-gradient(
+      240px circle at var(--mx) var(--my),
+      color-mix(in oklab, var(--heat-hue) var(--glow-chip-alpha), transparent),
+      transparent 76%
+    );
+  }
+
+  .tag-cloud.view-list .tag-chip:hover,
+  .tag-cloud.view-list .tag-chip:focus-visible {
     background: var(--color-surface-raised);
     transform: none;
+    box-shadow: none;
   }
 </style>
 
 <script>
+  import '../scripts/glow-aura';
   import { countUp } from '../scripts/typewriter';
 
   function initTagIndex() {

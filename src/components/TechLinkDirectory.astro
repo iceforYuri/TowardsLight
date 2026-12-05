@@ -106,14 +106,18 @@ const groups = linksByGroup();
   .link-group[data-tone='steel'] {
     --gt: var(--color-steel);
     --gt-soft: var(--color-steel-soft);
+    --gt-icon-border: transparent;
   }
   .link-group[data-tone='contrast'] {
     --gt: var(--color-contrast);
     --gt-soft: var(--color-contrast-soft);
+    --gt-icon-border: transparent;
   }
   .link-group[data-tone='accent'] {
     --gt: var(--color-accent);
     --gt-soft: var(--color-accent-soft);
+    --gt-icon-border: transparent;
+    --gt-title: var(--color-accent-text);
   }
 
   .link-group[data-tone] .group-title {
@@ -143,13 +147,7 @@ const groups = linksByGroup();
     border-top-color: color-mix(in oklab, var(--gt) 22%, var(--color-border));
   }
 
-  /* 精选卡:与红色精选卡同套处理,换成组色 */
-  .link-group[data-tone] :global(.tech-link-card) {
-    background: var(--gt-soft);
-  }
-  .link-group[data-tone] :global(.tech-link-card .card-icon) {
-    color: var(--gt);
-  }
+  /* 精选卡:静态保持中性纸面,图标与状态徽章吃组色,悬停由追光色块点亮 */
   .link-group[data-tone] :global(.tech-link-card:hover .card-external) {
     color: var(--gt);
   }

@@ -89,6 +89,12 @@ html[data-theme='light'] {
 
   /* Dock 鼓包描边环(rgb 三元组,配合 --grow 调节透明度) */
   --dock-ring: 27 29 26;
+
+  /* 追光色块与局部流光边透明度 */
+  --glow-spot-alpha: 15%;
+  --glow-rim-alpha: 72%;
+  --glow-chip-alpha: 24%;
+  --glow-chip-rim-alpha: 92%;
 }
 
 html[data-theme='dark'] {
@@ -130,6 +136,11 @@ html[data-theme='dark'] {
   --shadow-figure: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 32px -10px rgb(0 0 0 / 0.6);
   --shadow-figure-hover: 0 0 0 1px rgb(255 255 255 / 0.08), 0 18px 44px -12px rgb(0 0 0 / 0.68);
   --shadow-well: inset 0 1px 3px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.04);
+
+  --glow-spot-alpha: 20%;
+  --glow-rim-alpha: 85%;
+  --glow-chip-alpha: 30%;
+  --glow-chip-rim-alpha: 95%;
 
   color-scheme: dark;
 }
@@ -624,4 +635,64 @@ html[data-typewriter='on'] [data-typewriter][data-done] [data-typewriter-text] {
   margin-left: 0.25em;
   vertical-align: baseline;
   opacity: 0.55;
+}
+
+/* ============ 卡片追光色块与局部流光边 ============ */
+
+[data-glow='card'] {
+  --glow-color: var(--color-accent);
+  --mx: 50%;
+  --my: 30%;
+  --prox: 0;
+}
+
+[data-glow='card'] > :not(.card-glow-surface):not(.card-glow-border) {
+  position: relative;
+  z-index: 2;
+}
+
+.card-glow-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: radial-gradient(
+    260px circle at var(--mx) var(--my),
+    color-mix(in oklab, var(--glow-color) var(--glow-spot-alpha), transparent),
+    transparent 72%
+  );
+  transition: opacity 0.28s ease;
+}
+
+.card-glow-border {
+  position: absolute;
+  inset: -1px;
+  border-radius: calc(var(--radius-md) + 1px);
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: calc(var(--prox, 0) * 0.92);
+  background: radial-gradient(
+    220px circle at var(--mx) var(--my),
+    color-mix(in oklab, var(--glow-color) var(--glow-rim-alpha), transparent),
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  transition: opacity 0.25s ease;
+}
+
+[data-glow='card']:hover .card-glow-surface,
+[data-glow='card']:focus-visible .card-glow-surface,
+[data-glow='card']:hover .card-glow-border,
+[data-glow='card']:focus-visible .card-glow-border {
+  opacity: 1;
 }
