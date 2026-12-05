@@ -9,14 +9,19 @@ export function initTableScroll(): void {
     const scroller = wrap.querySelector<HTMLElement>('.table-scroll');
     if (!scroller) return;
     wrap.dataset.scrollBound = '1';
+    const table = scroller.querySelector('table');
 
     const update = () => {
       const max = scroller.scrollWidth - scroller.clientWidth;
       if (max <= 1) {
         delete wrap.dataset.scroll;
+        wrap.style.removeProperty('--table-sticky-w');
         scroller.removeAttribute('tabindex');
         return;
       }
+      const firstCell = table?.querySelector<HTMLElement>('tr > :first-child');
+      const stickyW = firstCell ? firstCell.getBoundingClientRect().width : 0;
+      wrap.style.setProperty('--table-sticky-w', `${stickyW.toFixed(1)}px`);
       wrap.dataset.scroll = scroller.scrollLeft <= 1 ? 'start' : scroller.scrollLeft >= max - 1 ? 'end' : 'mid';
       scroller.tabIndex = 0;
     };
@@ -25,7 +30,6 @@ export function initTableScroll(): void {
     // 表格自身也要观察:字体加载后列宽变化只改 scrollWidth,不改滚动区尺寸
     const observer = new ResizeObserver(update);
     observer.observe(scroller);
-    const table = scroller.querySelector('table');
     if (table) observer.observe(table);
     update();
   });

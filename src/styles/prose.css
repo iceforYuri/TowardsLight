@@ -630,7 +630,7 @@ html[data-theme='dark'] .prose pre.astro-code span {
 }
 
 .prose .table-wrap:is([data-scroll='mid'], [data-scroll='end']) :is(th, td):first-child {
-  box-shadow: 6px 0 10px -6px color-mix(in srgb, var(--color-text) 28%, transparent);
+  box-shadow: 1px 0 0 var(--color-hairline);
 }
 
 /* 边缘阴影:还有内容没露出来的一侧 */
@@ -648,7 +648,7 @@ html[data-theme='dark'] .prose pre.astro-code span {
 }
 
 .prose .table-frame::before {
-  left: 0;
+  left: var(--table-sticky-w, 0px);
   background: linear-gradient(to right, color-mix(in srgb, var(--color-text) 14%, transparent), transparent);
 }
 
