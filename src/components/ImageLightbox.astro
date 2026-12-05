@@ -1,9 +1,10 @@
 ---
 /**
- * 正文大图灯箱:同时支持 .prose 内的图片与 Mermaid 矢量图放大查看。
- * - 图片:点击任意处 / ESC 关闭;
- * - Mermaid:内置缩放 (+/- / 适配 / Ctrl+滚轮) 与拖拽平移,点遮罩背景或 ESC 关闭;
- * - 打开时锁定页面滚动,关闭后归还焦点并清理克隆节点。
+ * 正文大图灯箱：同时支持 .prose 内的图片、Mermaid 矢量图与交互 HTML Demo 放大查看。
+ * - 图片：点击任意处 / ESC 关闭；
+ * - Mermaid：内置缩放 (+/- / 适配 / Ctrl+滚轮) 与拖拽平移，点遮罩背景或 ESC 关闭；
+ * - HTML Demo：全屏沙箱预览，内置重置与明暗主题同步，点遮罩背景、关闭按钮或 ESC 关闭；
+ * - 打开时锁定页面滚动，关闭后归还焦点并清理克隆节点/卸载 srcdoc。
  */
 ---
 
@@ -60,6 +61,65 @@
       <div class="lb-svg-host" data-lb-svg-host></div>
     </div>
   </div>
+
+  <div class="lightbox-demo" data-lightbox-demo hidden>
+    <div class="lb-bar">
+      <div class="lb-title-group">
+        <span class="lb-badge font-mono">HTML · DEMO</span>
+        <span class="lb-demo-title font-ui" data-lb-demo-title></span>
+      </div>
+      <div class="lb-controls">
+        <button
+          type="button"
+          class="lb-btn lb-btn-reset font-ui"
+          data-lb-demo-reset
+          aria-label="重置演示"
+          title="重置演示"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="13"
+            height="13"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span>重置</span>
+        </button>
+        <button type="button" class="lb-btn lb-btn-close" data-lb-close aria-label="关闭全屏演示" title="关闭 (Esc)">
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="lb-demo-stage">
+      <iframe
+        class="lb-demo-frame"
+        data-lb-demo-frame
+        data-html-demo-frame=""
+        sandbox="allow-scripts allow-forms allow-modals"
+        title="交互演示全屏预览"
+      ></iframe>
+    </div>
+  </div>
 </div>
 
 <style>
@@ -83,7 +143,8 @@
      否则灯箱透明常驻,拦截全页点击且 close() 因 hidden=true 提前返回 */
   .lightbox[hidden],
   .lightbox-figure[hidden],
-  .lightbox-diagram[hidden] {
+  .lightbox-diagram[hidden],
+  .lightbox-demo[hidden] {
     display: none;
   }
 
@@ -124,8 +185,9 @@
     display: none;
   }
 
-  /* Mermaid 放大橱窗:温润宣纸底 + 独立顶栏 + 可拖拽平铺画布 */
-  .lightbox-diagram {
+  /* Mermaid / HTML Demo 放大橱窗:温润宣纸底 + 独立顶栏 */
+  .lightbox-diagram,
+  .lightbox-demo {
     display: flex;
     flex-direction: column;
     width: min(1140px, 94vw);
@@ -140,7 +202,8 @@
     transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1);
   }
 
-  .lightbox.open .lightbox-diagram {
+  .lightbox.open .lightbox-diagram,
+  .lightbox.open .lightbox-demo {
     transform: scale(1);
   }
 
@@ -207,8 +270,37 @@
     color: var(--color-accent-text);
   }
 
-  .lb-btn-fit {
+  .lb-btn-fit,
+  .lb-btn-reset {
     font-size: var(--text-xs);
+  }
+
+  .lb-btn-reset {
+    gap: 5px;
+  }
+
+  .lb-demo-title {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lb-demo-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    background: var(--color-well);
+  }
+
+  .lb-demo-frame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: transparent;
   }
 
   .lb-pct {
@@ -254,18 +346,26 @@
       width: 96vw;
       height: 82vh;
     }
+
+    .lightbox-demo {
+      width: 96vw;
+      height: 84vh;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .lightbox,
     .lightbox-figure,
-    .lightbox-diagram {
+    .lightbox-diagram,
+    .lightbox-demo {
       transition: none;
     }
   }
 </style>
 
 <script>
+  import { buildDemoSrcdoc, getActiveTheme } from '../scripts/html-demo';
+
   let lbCtrl: AbortController | undefined;
 
   function initLightbox() {
@@ -278,19 +378,37 @@
     const stage = box?.querySelector<HTMLElement>('[data-lb-stage]');
     const svgHost = box?.querySelector<HTMLElement>('[data-lb-svg-host]');
     const pctEl = box?.querySelector<HTMLElement>('[data-lb-pct]');
-    if (!box || !imgWrap || !img || !cap || !diagWrap || !stage || !svgHost || !pctEl) return;
+    const demoWrap = box?.querySelector<HTMLElement>('[data-lightbox-demo]');
+    const demoTitleEl = box?.querySelector<HTMLElement>('[data-lb-demo-title]');
+    const demoFrame = box?.querySelector<HTMLIFrameElement>('[data-lb-demo-frame]');
+    if (
+      !box ||
+      !imgWrap ||
+      !img ||
+      !cap ||
+      !diagWrap ||
+      !stage ||
+      !svgHost ||
+      !pctEl ||
+      !demoWrap ||
+      !demoTitleEl ||
+      !demoFrame
+    ) {
+      return;
+    }
 
     lbCtrl = new AbortController();
     const signal = lbCtrl.signal;
 
     let lastFocus: Element | null = null;
-    let mode: 'image' | 'mermaid' = 'image';
+    let mode: 'image' | 'mermaid' | 'html-demo' = 'image';
     let closeTimer: number | undefined;
     let natW = 0;
     let natH = 0;
     let fitScale = 1;
     let curScale = 1;
     let activeSvg: SVGSVGElement | null = null;
+    let activeDemoCode = '';
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const applyScale = (next: number) => {
@@ -317,9 +435,12 @@
       box.dataset.mode = 'image';
       box.setAttribute('aria-label', '放大查看图片');
       diagWrap.hidden = true;
+      demoWrap.hidden = true;
       imgWrap.hidden = false;
       svgHost.innerHTML = '';
       activeSvg = null;
+      demoFrame.removeAttribute('srcdoc');
+      activeDemoCode = '';
 
       lastFocus = document.activeElement;
       img.src = src;
@@ -349,8 +470,11 @@
       box.dataset.mode = 'mermaid';
       box.setAttribute('aria-label', '放大查看流程图');
       imgWrap.hidden = true;
+      demoWrap.hidden = true;
       diagWrap.hidden = false;
       img.src = '';
+      demoFrame.removeAttribute('srcdoc');
+      activeDemoCode = '';
 
       // 替换 SVG root ID 后再克隆,防止与正文中同图 SVG 的 <style>/<marker> 选择器冲突
       const origId = srcSvg.id;
@@ -372,6 +496,24 @@
       reveal();
     };
 
+    const openHtmlDemo = (code: string, title: string) => {
+      mode = 'html-demo';
+      box.dataset.mode = 'html-demo';
+      box.setAttribute('aria-label', '放大查看交互演示');
+      imgWrap.hidden = true;
+      diagWrap.hidden = true;
+      demoWrap.hidden = false;
+      img.src = '';
+      svgHost.innerHTML = '';
+      activeSvg = null;
+
+      activeDemoCode = code;
+      demoTitleEl.textContent = title || '交互演示';
+      lastFocus = document.activeElement;
+      demoFrame.srcdoc = buildDemoSrcdoc(code, 'lb-demo', getActiveTheme(), { autoResize: false });
+      reveal();
+    };
+
     const close = () => {
       if (box.hidden) return;
       box.classList.remove('open');
@@ -381,6 +523,8 @@
         img.src = '';
         svgHost.innerHTML = '';
         activeSvg = null;
+        demoFrame.removeAttribute('srcdoc');
+        activeDemoCode = '';
       };
       if (reduceMotion) done();
       else closeTimer = window.setTimeout(done, 240);
@@ -391,11 +535,20 @@
       box.dataset.bound = '1';
 
       box.addEventListener('click', (e) => {
-        if (mode === 'mermaid' && e.target !== box) return;
+        if ((mode === 'mermaid' || mode === 'html-demo') && e.target !== box) return;
         close();
       });
 
-      box.querySelector('[data-lb-close]')?.addEventListener('click', close);
+      box.querySelectorAll('[data-lb-close]').forEach((btn) => {
+        btn.addEventListener('click', close);
+      });
+
+      box.querySelector('[data-lb-demo-reset]')?.addEventListener('click', () => {
+        if (!activeDemoCode) return;
+        demoFrame.srcdoc = buildDemoSrcdoc(activeDemoCode, 'lb-demo', getActiveTheme(), {
+          autoResize: false,
+        });
+      });
 
       box.querySelectorAll<HTMLButtonElement>('[data-lb-zoom]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -480,6 +633,28 @@
       (e) => {
         const fig = (e as CustomEvent<{ figure?: HTMLElement }>).detail?.figure;
         if (fig) openMermaid(fig);
+      },
+      { signal },
+    );
+
+    document.addEventListener(
+      'lightbox:open-html-demo',
+      (e) => {
+        const detail = (e as CustomEvent<{ code?: string; title?: string }>).detail;
+        if (typeof detail?.code === 'string') {
+          openHtmlDemo(detail.code, detail.title ?? '');
+        }
+      },
+      { signal },
+    );
+
+    window.addEventListener(
+      'message',
+      (e) => {
+        if (mode !== 'html-demo' || box.hidden) return;
+        if (e.source !== demoFrame.contentWindow) return;
+        const data = e.data as { type?: unknown } | null;
+        if (data?.type === 'blog:escape') close();
       },
       { signal },
     );
