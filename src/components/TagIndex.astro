@@ -71,7 +71,8 @@ const popDelay = (name: string) => {
       </span>
     </div>
 
-    <div class="view-toggle" role="group" aria-label="切换浏览方式">
+    <div class="view-toggle" role="group" aria-label="切换浏览方式" data-view-toggle data-active-view="grid">
+      <span class="view-thumb" aria-hidden="true"></span>
       <button
         type="button"
         class="view-btn is-active"
@@ -95,29 +96,31 @@ const popDelay = (name: string) => {
     </div>
   </div>
 
-  <ul class="tag-cloud view-grid" data-tag-cloud>
-    {
-      tags.map(([tag, count]) => {
-        const heat = Math.round(heatOf(count) * 100);
-        return (
-          <li class="tag-li" data-tag-name={tag.toLowerCase()}>
-            <a
-              href={u(`/tags/${encodeURIComponent(tag)}`)}
-              class="tag-chip"
-              data-glow="chip"
-              style={`--heat-pct: ${heat}%; --pop-delay: ${popDelay(tag)}ms`}
-            >
-              <span class="tag-glow-bg" aria-hidden="true"></span>
-              <span class="tag-glow-rim" aria-hidden="true"></span>
-              <Icon name="tag" size={13} class="chip-tag-icon" />
-              <span class="tag-name">{tag}</span>
-              <span class="tag-count font-mono tnum" data-tag-target={count}>{count}</span>
-            </a>
-          </li>
-        );
-      })
-    }
-  </ul>
+  <div class="tag-cloud-wrap" data-tag-cloud-wrap>
+    <ul class="tag-cloud view-grid" data-tag-cloud>
+      {
+        tags.map(([tag, count]) => {
+          const heat = Math.round(heatOf(count) * 100);
+          return (
+            <li class="tag-li" data-tag-name={tag.toLowerCase()}>
+              <a
+                href={u(`/tags/${encodeURIComponent(tag)}`)}
+                class="tag-chip"
+                data-glow="chip"
+                style={`--heat-pct: ${heat}%; --pop-delay: ${popDelay(tag)}ms`}
+              >
+                <span class="tag-glow-bg" aria-hidden="true"></span>
+                <span class="tag-glow-rim" aria-hidden="true"></span>
+                <Icon name="tag" size={13} class="chip-tag-icon" />
+                <span class="tag-name">{tag}</span>
+                <span class="tag-count font-mono tnum" data-tag-target={count}>{count}</span>
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </div>
 
   <p class="tag-empty is-hidden font-mono" data-tag-empty>没有匹配的标签</p>
 </div>
@@ -208,6 +211,7 @@ const popDelay = (name: string) => {
   }
 
   .view-toggle {
+    position: relative;
     display: inline-flex;
     gap: 2px;
     padding: 3px;
@@ -216,7 +220,26 @@ const popDelay = (name: string) => {
     border-radius: 999px;
   }
 
+  .view-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 32px;
+    height: 28px;
+    border-radius: 999px;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+    pointer-events: none;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .view-toggle[data-active-view='list'] .view-thumb {
+    transform: translateX(34px);
+  }
+
   .view-btn {
+    position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -224,9 +247,7 @@ const popDelay = (name: string) => {
     height: 28px;
     border-radius: 999px;
     color: var(--color-muted);
-    transition:
-      color 0.2s ease,
-      background-color 0.2s ease;
+    transition: color 0.2s ease;
   }
 
   .view-btn:hover {
@@ -235,8 +256,10 @@ const popDelay = (name: string) => {
 
   .view-btn.is-active {
     color: var(--color-accent-text);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-raised);
+  }
+
+  .tag-cloud-wrap {
+    position: relative;
   }
 
   .tag-cloud {
@@ -284,6 +307,7 @@ const popDelay = (name: string) => {
     max-width: 100%;
     transition:
       border-color 0.22s ease,
+      border-radius 0.26s ease,
       background-color 0.22s ease,
       box-shadow 0.25s ease,
       transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
@@ -373,12 +397,12 @@ const popDelay = (name: string) => {
   }
 
   /* 冒泡入场:JS+动效允许时先隐藏，硬加载首帧即触发，软导航等转场结束后由 .ready 触发，
-     每个 chip 按 --pop-delay(标签名哈希)在不同时刻弹现 */
-  :global(html[data-typewriter='on']) .tag-cloud.view-grid .tag-chip {
+     每个 chip 按 --pop-delay(标签名哈希)在不同时刻弹现；主动切换视图后不再重播首屏冒泡 */
+  :global(html[data-typewriter='on']) [data-tag-index]:not([data-view-switched]) .tag-cloud.view-grid .tag-chip {
     opacity: 0;
   }
 
-  :global(html[data-typewriter='on']) [data-tag-index].ready .tag-cloud.view-grid .tag-chip {
+  :global(html[data-typewriter='on']) [data-tag-index].ready:not([data-view-switched]) .tag-cloud.view-grid .tag-chip {
     opacity: 1;
     animation: chip-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
     animation-delay: var(--pop-delay, 0ms);
@@ -403,13 +427,17 @@ const popDelay = (name: string) => {
 
   .tag-cloud.view-list .tag-chip {
     width: 100%;
-    justify-content: space-between;
+    align-items: center;
     border-radius: var(--radius-sm);
-    border: none;
-    border-bottom: 1px solid var(--color-border);
-    background: none;
+    border-color: transparent transparent var(--color-border) transparent;
+    background: transparent;
     box-shadow: none;
     padding: 13px 10px;
+  }
+
+  .tag-cloud.view-list .tag-name {
+    flex: 1;
+    text-align: left;
   }
 
   .tag-cloud.view-list .tag-glow-rim {
@@ -437,6 +465,12 @@ const popDelay = (name: string) => {
       max-width: none;
     }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .view-thumb {
+      transition: none;
+    }
+  }
 </style>
 
 <script>
@@ -444,8 +478,18 @@ const popDelay = (name: string) => {
   import { countUp } from '../scripts/typewriter';
   import { crossfadeSlot } from '../scripts/filter-motion';
 
+  type TagView = 'grid' | 'list';
+
+  interface FlipBox {
+    li: HTMLElement;
+    rect: DOMRect;
+    countEl: HTMLElement | null;
+    countRect: DOMRect | null;
+  }
+
   let tagReadyTimer: number | undefined;
   let tagReadyRaf: number | undefined;
+  const activeCleanups = new Set<() => void>();
 
   function clearTagTimer() {
     window.clearTimeout(tagReadyTimer);
@@ -454,6 +498,8 @@ const popDelay = (name: string) => {
       window.cancelAnimationFrame(tagReadyRaf);
       tagReadyRaf = undefined;
     }
+    for (const reset of activeCleanups) reset();
+    activeCleanups.clear();
   }
 
   function initTagIndex() {
@@ -478,7 +524,10 @@ const popDelay = (name: string) => {
       if (root.dataset.tagBound === 'true') continue;
       root.dataset.tagBound = 'true';
 
+      const wrap = root.querySelector<HTMLElement>('[data-tag-cloud-wrap]');
       const cloud = root.querySelector<HTMLElement>('[data-tag-cloud]');
+      const toggle = root.querySelector<HTMLElement>('[data-view-toggle]');
+      const viewBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-view]')];
       const input = root.querySelector<HTMLInputElement>('[data-tag-search]');
       const middle = root.querySelector<HTMLElement>('[data-tag-middle]');
       const emptyEl = root.querySelector<HTMLElement>('[data-tag-empty]');
@@ -487,7 +536,36 @@ const popDelay = (name: string) => {
       const maxCount = Number(middle?.dataset.maxCount ?? '1') || 1;
       const totalTags = Number(middle?.dataset.totalTags ?? String(items.length)) || items.length;
 
+      let currentView: TagView = cloud?.classList.contains('view-list') ? 'list' : 'grid';
+      let flipGen = 0;
+      let flipAnims: Animation[] = [];
+
+      const cancelFlip = () => {
+        for (const anim of flipAnims) {
+          try {
+            anim.cancel();
+          } catch {
+            /* 节点已脱离文档时忽略 */
+          }
+        }
+        flipAnims.length = 0;
+      };
+
+      const unlockWrap = () => {
+        if (!wrap) return;
+        wrap.style.height = '';
+        wrap.style.overflow = '';
+      };
+
+      const resetFlip = () => {
+        flipGen += 1;
+        cancelFlip();
+        unlockWrap();
+      };
+      activeCleanups.add(resetFlip);
+
       const applySearch = () => {
+        resetFlip();
         const q = (input?.value ?? '').trim().toLowerCase();
         let matched = 0;
         for (const li of items) {
@@ -511,18 +589,120 @@ const popDelay = (name: string) => {
       input?.addEventListener('input', applySearch);
       if (input && input.value.trim()) applySearch();
 
-      root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const view = btn.dataset.view!;
-          root.querySelectorAll('[data-view]').forEach((b) => {
-            b.classList.toggle('is-active', b === btn);
-            b.setAttribute('aria-pressed', String(b === btn));
-          });
-          cloud?.classList.toggle('view-grid', view === 'grid');
-          cloud?.classList.toggle('view-list', view === 'list');
+      const switchView = async (nextView: TagView) => {
+        if (!cloud || nextView === currentView) return;
+        currentView = nextView;
+        root.dataset.viewSwitched = 'true';
+        root.classList.add('ready');
+
+        if (toggle) toggle.dataset.activeView = nextView;
+        for (const b of viewBtns) {
+          const active = b.dataset.view === nextView;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        }
+
+        if (reduced || !wrap || typeof wrap.animate !== 'function') {
+          resetFlip();
+          cloud.classList.toggle('view-grid', nextView === 'grid');
+          cloud.classList.toggle('view-list', nextView === 'list');
           initGlowAura();
+          return;
+        }
+
+        const gen = ++flipGen;
+        const visibleItems = items.filter((li) => !li.classList.contains('is-hidden'));
+
+        // First: 取消上一轮动画前读取实时几何位置，支持任意时刻丝滑打断反转
+        const startH = wrap.getBoundingClientRect().height;
+        const firstBoxes: FlipBox[] = visibleItems.map((li) => {
+          const countEl = li.querySelector<HTMLElement>('.tag-count');
+          return {
+            li,
+            rect: li.getBoundingClientRect(),
+            countEl,
+            countRect: countEl?.getBoundingClientRect() ?? null,
+          };
         });
-      });
+
+        cancelFlip();
+        wrap.style.height = `${startH.toFixed(1)}px`;
+        wrap.style.overflow = 'hidden';
+
+        // Last: 切换布局并测量目标高度与位置
+        cloud.classList.toggle('view-grid', nextView === 'grid');
+        cloud.classList.toggle('view-list', nextView === 'list');
+        wrap.style.height = 'auto';
+        const endH = wrap.getBoundingClientRect().height;
+        wrap.style.height = `${startH.toFixed(1)}px`;
+        void wrap.offsetHeight;
+
+        const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+        const heightAnim = wrap.animate(
+          [{ height: `${startH.toFixed(1)}px` }, { height: `${endH.toFixed(1)}px` }],
+          { duration: 320, easing, fill: 'forwards' },
+        );
+        flipAnims = [heightAnim];
+
+        // Invert + Play: 仅位移动画（不做 scale 防文字拉伸），超长跨度（>420px）限幅淡入
+        for (const item of firstBoxes) {
+          const lastRect = item.li.getBoundingClientRect();
+          const dx = item.rect.left - lastRect.left;
+          const dy = item.rect.top - lastRect.top;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist > 420) {
+            const tx = Math.sign(dx) * Math.min(Math.abs(dx), 28);
+            const ty = Math.sign(dy) * Math.min(Math.abs(dy), 68);
+            flipAnims.push(
+              item.li.animate(
+                [
+                  { opacity: 0, transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)` },
+                  { opacity: 1, transform: 'translate(0px, 0px)' },
+                ],
+                { duration: 280, easing, fill: 'forwards' },
+              ),
+            );
+          } else if (dist > 0.5) {
+            flipAnims.push(
+              item.li.animate(
+                [
+                  { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)` },
+                  { transform: 'translate(0px, 0px)' },
+                ],
+                { duration: 320, easing, fill: 'forwards' },
+              ),
+            );
+
+            if (item.countEl && item.countRect) {
+              const lastCountRect = item.countEl.getBoundingClientRect();
+              const countDx =
+                item.countRect.left - item.rect.left - (lastCountRect.left - lastRect.left);
+              if (Math.abs(countDx) > 0.5) {
+                flipAnims.push(
+                  item.countEl.animate(
+                    [{ transform: `translateX(${countDx.toFixed(1)}px)` }, { transform: 'translateX(0px)' }],
+                    { duration: 300, easing, fill: 'forwards' },
+                  ),
+                );
+              }
+            }
+          }
+        }
+
+        await Promise.allSettled(flipAnims.map((a) => a.finished));
+        if (flipGen !== gen || !wrap.isConnected) return;
+
+        cancelFlip();
+        unlockWrap();
+        initGlowAura();
+      };
+
+      for (const btn of viewBtns) {
+        btn.addEventListener('click', () => {
+          switchView(btn.dataset.view === 'list' ? 'list' : 'grid');
+        });
+      }
 
       // hover / 聚焦时篇数从 0 翻滚到真实值
       if (!reduced) {
