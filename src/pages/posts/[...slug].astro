@@ -158,14 +158,15 @@ const jsonLd = {
   <div class="shell-container article-wrap">
     <div class="article-layout">
       <FloatingMainCard overlap="stage" class="article-card">
-        {/* 正文(目录已拆出卡片) */}
-        {/* 正文(目录已拆出卡片) */}
-        <TableOfContents headings={headings} variant="mobile" />
-        <article class="prose">
-          <Content />
-        </article>
+        <div class="article-body">
+          {/* 正文(目录已拆出卡片) */}
+          <TableOfContents headings={headings} variant="mobile" />
+          <article class="prose">
+            <Content />
+          </article>
 
-        <PostNavigation prev={prev} next={next} />
+          <PostNavigation prev={prev} next={next} />
+        </div>
       </FloatingMainCard>
 
       {/* 宽屏:目录外挂到卡片右侧的画布区 */}
@@ -289,9 +290,25 @@ const jsonLd = {
     z-index: 10;
   }
 
-  /* 卡片与其他页面同宽(跟随壳层),由子组件渲染需要 :global */
-  :global(.article-card) {
+  /* 卡片与其他页面同宽(跟随壳层),由子组件渲染需要 :global;设 inline-size 容器以便子体按卡片占比定宽 */
+  .article-layout > :global(.article-card) {
     width: 100%;
+    container-type: inline-size;
+  }
+
+  .article-body {
+    width: 100%;
+  }
+
+  @media (min-width: 641px) {
+    .article-layout > :global(.article-card) {
+      padding-inline: 0;
+    }
+
+    .article-body {
+      width: min(calc(100cqi - 64px), 84cqi, var(--prose-max));
+      margin-inline: auto;
+    }
   }
 
   /* 宽屏:整屏宽的卡片 + 外挂到更右侧的目录,组合居中 */
@@ -304,18 +321,18 @@ const jsonLd = {
   }
 
   @media (min-width: 1280px) {
-    /* 放宽壳层:整屏宽卡片 + 64 间距 + 280 目录 + 内边距 */
+    /* 放宽壳层按整屏比例封顶:卡片 + 48 间距 + 256 目录 + 内边距 */
     .shell-container.article-wrap {
-      max-width: 1464px;
+      max-width: clamp(1280px, 92vw, 1380px);
     }
 
     .article-layout {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 280px;
-      gap: 64px;
+      grid-template-columns: minmax(0, 1fr) 256px;
+      gap: 48px;
     }
 
-    :global(.article-card) {
+    .article-layout > :global(.article-card) {
       max-width: none;
     }
 
