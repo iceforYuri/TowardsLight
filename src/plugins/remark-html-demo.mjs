@@ -178,17 +178,19 @@ function buildTitleGroup(title) {
   if (title) {
     children.push(h('span', { className: ['html-demo-title'] }, [text(title)]));
   }
-  children.push(h('span', { className: ['html-demo-badge'] }, [text('demo')]));
   return h('div', { className: ['html-demo-title-group'] }, children);
 }
 
 function buildMissingNode(meta, reason) {
-  const boxChildren = [
-    h('div', { className: ['html-demo-chrome'] }, [buildTitleGroup(meta.title)]),
+  const boxChildren = [];
+  if (meta.title) {
+    boxChildren.push(h('div', { className: ['html-demo-chrome'] }, [buildTitleGroup(meta.title)]));
+  }
+  boxChildren.push(
     h('div', { className: ['html-demo-stage'] }, [
       h('div', { className: ['html-demo-missing-body'] }, [text(reason)]),
     ]),
-  ];
+  );
 
   const figureChildren = [h('div', { className: ['html-demo-box'] }, boxChildren)];
   if (meta.caption) {

@@ -43,7 +43,7 @@ function render(md, filePath = path.join(postsDir, 'sample.md')) {
   assert.ok(html.includes('class="html-demo-figure"'), '包含 html-demo-figure');
   assert.ok(html.includes('class="html-demo-box"'), '包含 html-demo-box');
   assert.ok(html.includes('class="html-demo-title">计数器示例<'), '展示标题');
-  assert.ok(html.includes('class="html-demo-badge">demo<'), '包含 demo 徽章');
+  assert.ok(!html.includes('html-demo-badge'), '顶栏不展示多余的 demo 徽章');
   assert.ok(html.includes('class="hdemo-btn hdemo-reset"'), '包含重置按钮');
   assert.ok(html.includes('class="hdemo-btn hdemo-zoom"'), '包含全屏按钮');
   assert.ok(html.includes('sandbox="allow-scripts allow-forms allow-modals"'), '严格沙箱属性');
