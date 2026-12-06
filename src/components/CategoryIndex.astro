@@ -53,10 +53,9 @@ const formatAvgWords = (w: number) =>
     byCount && byAvg && byLatest && (
       <div class="cat-summary-grid">
         <div
-          class="stat-card rise-card"
+          class="stat-card"
           data-glow="card"
           data-tone={byCount.meta.tone}
-          style="--enter-delay: 0ms"
         >
           <span class="card-glow-surface" aria-hidden="true"></span>
           <span class="card-glow-border" aria-hidden="true"></span>
@@ -72,10 +71,9 @@ const formatAvgWords = (w: number) =>
         </div>
 
         <div
-          class="stat-card rise-card"
+          class="stat-card"
           data-glow="card"
           data-tone={byAvg.meta.tone}
-          style="--enter-delay: 40ms"
         >
           <span class="card-glow-surface" aria-hidden="true"></span>
           <span class="card-glow-border" aria-hidden="true"></span>
@@ -91,10 +89,9 @@ const formatAvgWords = (w: number) =>
         </div>
 
         <div
-          class="stat-card rise-card"
+          class="stat-card"
           data-glow="card"
           data-tone={byLatest.meta.tone}
-          style="--enter-delay: 80ms"
         >
           <span class="card-glow-surface" aria-hidden="true"></span>
           <span class="card-glow-border" aria-hidden="true"></span>
@@ -114,15 +111,14 @@ const formatAvgWords = (w: number) =>
 
   <div class:list={['category-index', { 'is-three': items.length === 3 }]}>
     {
-      items.map((item, i) => {
+      items.map((item) => {
         const pctText = item.pct.toFixed(1);
         return (
           <a
             href={u(`/categories/${encodeURIComponent(item.name)}`)}
-            class="category-card rise-card"
+            class="category-card"
             data-glow="card"
             data-tone={item.meta.tone}
-            style={`--enter-delay: ${(i + 3) * 40}ms`}
           >
             <span class="card-glow-surface" aria-hidden="true"></span>
             <span class="card-glow-border" aria-hidden="true"></span>
@@ -256,24 +252,6 @@ const formatAvgWords = (w: number) =>
     --glow-color: color-mix(in oklab, var(--color-muted) 78%, var(--color-text));
   }
 
-  /* 入场交错浮现:JS+动效允许时先隐藏，转场结束后由 .ready 触发 */
-  :global(html[data-typewriter='on']) .rise-card {
-    opacity: 0;
-  }
-
-  :global(html[data-typewriter='on']) [data-category-index].ready .rise-card {
-    opacity: 1;
-    animation: card-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
-    animation-delay: var(--enter-delay, 0ms);
-  }
-
-  @keyframes card-rise {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-  }
-
   .card-head {
     display: flex;
     justify-content: space-between;
@@ -377,25 +355,4 @@ const formatAvgWords = (w: number) =>
 
 <script>
   import '../scripts/glow-aura';
-
-  let catReadyTimer: number | undefined;
-
-  function clearCatTimer() {
-    window.clearTimeout(catReadyTimer);
-    catReadyTimer = undefined;
-  }
-
-  /* 入场门控:astro:page-load 在转场动画开始时就触发(updateCallbackDone),
-     转场快照会盖住新页面的入场动画;延迟 420ms(转场时长上限)再加 .ready */
-  function initCategoryIndex() {
-    clearCatTimer();
-    catReadyTimer = window.setTimeout(() => {
-      document
-        .querySelectorAll<HTMLElement>('[data-category-index]')
-        .forEach((root) => root.classList.add('ready'));
-    }, 420);
-  }
-
-  document.addEventListener('astro:before-swap', clearCatTimer);
-  document.addEventListener('astro:page-load', initCategoryIndex);
 </script>

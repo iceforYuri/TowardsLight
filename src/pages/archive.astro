@@ -90,7 +90,7 @@ const avgWordsLabel =
         periodsDesc.length > 0 ? (
           <div class="archive-root" data-archive-root>
             <div class="archive-overview bento-75">
-              <div class="paper-card" data-glow="card" data-tone="accent" style="--enter-delay: 0ms">
+              <div class="paper-card" data-glow="card" data-tone="accent">
                 <span class="card-glow-surface" aria-hidden="true"></span>
                 <span class="card-glow-border" aria-hidden="true"></span>
                 <div class="archive-top-row">
@@ -134,7 +134,7 @@ const avgWordsLabel =
                 </div>
               </div>
 
-              <div class="paper-card" data-glow="card" data-tone="steel" style="--enter-delay: 40ms">
+              <div class="paper-card" data-glow="card" data-tone="steel">
                 <span class="card-glow-surface" aria-hidden="true"></span>
                 <span class="card-glow-border" aria-hidden="true"></span>
                 <div class="bento-top-row">
@@ -210,23 +210,6 @@ const avgWordsLabel =
 
   .paper-card[data-tone='steel'] {
     --glow-color: var(--color-steel);
-  }
-
-  :global(html[data-typewriter='on']) [data-archive-root] .paper-card {
-    opacity: 0;
-  }
-
-  :global(html[data-typewriter='on']) [data-archive-root].ready .paper-card {
-    opacity: 1;
-    animation: archive-card-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
-    animation-delay: var(--enter-delay, 0ms);
-  }
-
-  @keyframes archive-card-rise {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
   }
 
   .archive-top-row {
@@ -405,21 +388,9 @@ const avgWordsLabel =
   import '../scripts/glow-aura';
   import { crossfadeSlot, runFadeThroughFilter } from '../scripts/filter-motion';
 
-  let archiveReadyTimer: number | undefined;
-
-  function clearArchiveTimer() {
-    window.clearTimeout(archiveReadyTimer);
-    archiveReadyTimer = undefined;
-  }
-
   function initArchiveOverview() {
-    clearArchiveTimer();
     const root = document.querySelector<HTMLElement>('[data-archive-root]');
     if (!root) return;
-
-    archiveReadyTimer = window.setTimeout(() => {
-      root.classList.add('ready');
-    }, 420);
 
     if (root.dataset.archiveBound === 'true') return;
     root.dataset.archiveBound = 'true';
@@ -477,6 +448,5 @@ const avgWordsLabel =
     }
   }
 
-  document.addEventListener('astro:before-swap', clearArchiveTimer);
   document.addEventListener('astro:page-load', initArchiveOverview);
 </script>

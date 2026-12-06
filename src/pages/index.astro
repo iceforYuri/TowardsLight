@@ -176,7 +176,7 @@ const statsSegments: StatSegment[] = firstPost
                   <span class="since-pill font-mono tnum">{sinceLabel}</span>
                 </div>
                 <div class="home-stats-grid">
-                  <div class="stat-card" data-glow="card" data-tone="accent" style="--enter-delay: 0ms">
+                  <div class="stat-card" data-glow="card" data-tone="accent">
                     <span class="card-glow-surface" aria-hidden="true"></span>
                     <span class="card-glow-border" aria-hidden="true"></span>
                     <div class="stat-eyebrow font-mono">
@@ -193,7 +193,7 @@ const statsSegments: StatSegment[] = firstPost
                     </div>
                   </div>
 
-                  <div class="stat-card" data-glow="card" data-tone="steel" style="--enter-delay: 40ms">
+                  <div class="stat-card" data-glow="card" data-tone="steel">
                     <span class="card-glow-surface" aria-hidden="true"></span>
                     <span class="card-glow-border" aria-hidden="true"></span>
                     <div class="stat-eyebrow font-mono">
@@ -221,7 +221,7 @@ const statsSegments: StatSegment[] = firstPost
                     </div>
                   </div>
 
-                  <div class="stat-card" data-glow="card" data-tone="contrast" style="--enter-delay: 80ms">
+                  <div class="stat-card" data-glow="card" data-tone="contrast">
                     <span class="card-glow-surface" aria-hidden="true"></span>
                     <span class="card-glow-border" aria-hidden="true"></span>
                     <div class="stat-eyebrow font-mono">
@@ -561,23 +561,6 @@ const statsSegments: StatSegment[] = firstPost
     --glow-color: var(--color-contrast);
   }
 
-  :global(html[data-typewriter='on']) [data-home-stats] .stat-card {
-    opacity: 0;
-  }
-
-  :global(html[data-typewriter='on']) [data-home-stats].ready .stat-card {
-    opacity: 1;
-    animation: home-card-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
-    animation-delay: var(--enter-delay, 0ms);
-  }
-
-  @keyframes home-card-rise {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-  }
-
   .stat-eyebrow {
     display: flex;
     justify-content: space-between;
@@ -812,6 +795,7 @@ const statsSegments: StatSegment[] = firstPost
 
   function cleanupHomeStats() {
     window.clearTimeout(statsTimer);
+    statsTimer = undefined;
     statsObserver?.disconnect();
     statsObserver = undefined;
     statsCtrl?.abort();
@@ -823,36 +807,44 @@ const statsSegments: StatSegment[] = firstPost
     const section = document.querySelector<HTMLElement>('[data-home-stats]');
     if (!section) return;
 
-    statsTimer = window.setTimeout(() => {
-      section.classList.add('ready');
-    }, 420);
-
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const targets = [...section.querySelectorAll<HTMLElement>('[data-home-count-to]')];
     if (!targets.length || !('IntersectionObserver' in window)) return;
 
-    statsCtrl = new AbortController();
-    const signal = statsCtrl.signal;
-    statsObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const el = entry.target as HTMLElement;
-          if (el.dataset.counted === 'true') continue;
-          el.dataset.counted = 'true';
-          countUp(
-            el,
-            Number(el.dataset.homeCountTo) || 0,
-            Number(el.dataset.decimals ?? '0') || 0,
-            460,
-            signal,
-          );
-          statsObserver?.unobserve(el);
-        }
-      },
-      { threshold: 0.25 },
-    );
-    targets.forEach((el) => statsObserver!.observe(el));
+    const startObserver = () => {
+      statsCtrl = new AbortController();
+      const signal = statsCtrl.signal;
+      statsObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const el = entry.target as HTMLElement;
+            if (el.dataset.counted === 'true') continue;
+            el.dataset.counted = 'true';
+            countUp(
+              el,
+              Number(el.dataset.homeCountTo) || 0,
+              Number(el.dataset.decimals ?? '0') || 0,
+              460,
+              signal,
+            );
+            statsObserver?.unobserve(el);
+          }
+        },
+        { threshold: 0.25 },
+      );
+      targets.forEach((el) => statsObserver!.observe(el));
+    };
+
+    const isSoftNav =
+      Boolean(document.documentElement.dataset.navDir) &&
+      typeof document.startViewTransition === 'function';
+
+    if (isSoftNav) {
+      statsTimer = window.setTimeout(startObserver, 380);
+    } else {
+      startObserver();
+    }
   }
 
   document.addEventListener('astro:before-swap', cleanupHomeStats);

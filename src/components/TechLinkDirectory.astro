@@ -150,7 +150,7 @@ const defaultHint = '划过弧段或胶囊查看占比';
     >
       {nGroups > 0 && (
         <div class="bento-57">
-          <div class="paper-card" data-glow="card" data-tone="accent" style="--enter-delay: 0ms">
+          <div class="paper-card" data-glow="card" data-tone="accent">
             <span class="card-glow-surface" aria-hidden="true"></span>
             <span class="card-glow-border" aria-hidden="true"></span>
             <div class="bento-top-row">
@@ -247,7 +247,7 @@ const defaultHint = '划过弧段或胶囊查看占比';
             </div>
           </div>
 
-          <div class="paper-card" data-glow="card" data-tone="contrast" style="--enter-delay: 40ms">
+          <div class="paper-card" data-glow="card" data-tone="contrast">
             <span class="card-glow-surface" aria-hidden="true"></span>
             <span class="card-glow-border" aria-hidden="true"></span>
             <div class="bento-top-row">
@@ -383,23 +383,6 @@ const defaultHint = '划过弧段或胶囊查看占比';
 
   .paper-card[data-tone='contrast'] {
     --glow-color: var(--color-contrast);
-  }
-
-  :global(html[data-typewriter='on']) [data-links-root] .paper-card {
-    opacity: 0;
-  }
-
-  :global(html[data-typewriter='on']) [data-links-root].ready .paper-card {
-    opacity: 1;
-    animation: links-card-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
-    animation-delay: var(--enter-delay, 0ms);
-  }
-
-  @keyframes links-card-rise {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
   }
 
   .bento-top-row {
@@ -806,21 +789,9 @@ const defaultHint = '划过弧段或胶囊查看占比';
     featCount: number;
   }
 
-  let linksReadyTimer: number | undefined;
-
-  function clearLinksTimer() {
-    window.clearTimeout(linksReadyTimer);
-    linksReadyTimer = undefined;
-  }
-
   function initLinksOverview() {
-    clearLinksTimer();
     const root = document.querySelector<HTMLElement>('[data-links-root]');
     if (!root) return;
-
-    linksReadyTimer = window.setTimeout(() => {
-      root.classList.add('ready');
-    }, 420);
 
     if (root.dataset.linksBound === 'true') return;
     root.dataset.linksBound = 'true';
@@ -1016,6 +987,5 @@ const defaultHint = '划过弧段或胶囊查看占比';
     }
   }
 
-  document.addEventListener('astro:before-swap', clearLinksTimer);
   document.addEventListener('astro:page-load', initLinksOverview);
 </script>

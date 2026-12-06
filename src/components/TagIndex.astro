@@ -372,7 +372,7 @@ const popDelay = (name: string) => {
     color: var(--heat-hue);
   }
 
-  /* 冒泡入场:JS+动效允许时先隐藏，转场结束后由 .ready 触发，
+  /* 冒泡入场:JS+动效允许时先隐藏，硬加载首帧即触发，软导航等转场结束后由 .ready 触发，
      每个 chip 按 --pop-delay(标签名哈希)在不同时刻弹现 */
   :global(html[data-typewriter='on']) .tag-cloud.view-grid .tag-chip {
     opacity: 0;
@@ -445,10 +445,15 @@ const popDelay = (name: string) => {
   import { crossfadeSlot } from '../scripts/filter-motion';
 
   let tagReadyTimer: number | undefined;
+  let tagReadyRaf: number | undefined;
 
   function clearTagTimer() {
     window.clearTimeout(tagReadyTimer);
     tagReadyTimer = undefined;
+    if (tagReadyRaf !== undefined) {
+      window.cancelAnimationFrame(tagReadyRaf);
+      tagReadyRaf = undefined;
+    }
   }
 
   function initTagIndex() {
@@ -456,9 +461,16 @@ const popDelay = (name: string) => {
     const roots = [...document.querySelectorAll<HTMLElement>('[data-tag-index]')];
     if (!roots.length) return;
 
-    tagReadyTimer = window.setTimeout(() => {
-      roots.forEach((root) => root.classList.add('ready'));
-    }, 420);
+    const reveal = () => roots.forEach((root) => root.classList.add('ready'));
+    const isSoftNav =
+      Boolean(document.documentElement.dataset.navDir) &&
+      typeof document.startViewTransition === 'function';
+
+    if (isSoftNav) {
+      tagReadyTimer = window.setTimeout(reveal, 380);
+    } else {
+      tagReadyRaf = window.requestAnimationFrame(reveal);
+    }
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
