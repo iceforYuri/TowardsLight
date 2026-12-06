@@ -802,8 +802,17 @@ html[data-theme='dark'] .prose pre.astro-code span {
   opacity: 0;
 }
 
-/* 窄列宽:表头允许折行,首列给出可读宽度,四列以上的正文列保底 9em,多出的交给横向滚动 */
+/* 窄列宽:取消首列冻结避免半屏糊死,左溢影归零,表头允许折行,四列以上正文列保底 9em */
 @container (max-width: 560px) {
+  .prose :is(th, td):first-child {
+    position: static;
+    box-shadow: none;
+  }
+
+  .prose .table-frame::before {
+    left: 0;
+  }
+
   .prose th {
     white-space: normal;
   }
@@ -918,5 +927,25 @@ html[data-theme='dark'] .prose pre.astro-code span {
 @media (max-width: 640px) {
   .prose {
     font-size: 16.5px;
+  }
+
+  .prose .mermaid-canvas {
+    padding: 2.4em 0.75em 1em;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .prose .mermaid-figure[data-mmd-scrollable='1'] .mermaid-canvas svg {
+    max-width: none;
+    width: max(100%, var(--mmd-min-w, 100%));
+  }
+
+  .prose .mermaid-figure[data-mmd-scrollable='1']:not([data-view='code'])::after {
+    content: '← 左右滑动 · 点击放大 →';
+    display: block;
+    padding: 0 12px 8px;
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+    text-align: right;
   }
 }

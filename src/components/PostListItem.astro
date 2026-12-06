@@ -269,7 +269,11 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
     );
   }
 
-  /* 归档行悬停底色:柔化铺底让追光更通透 */
+  /* 归档行悬停底色:柔化铺底让追光更通透，左内边距为 3px 竖条留出呼吸 */
+  .post-item[data-variant='archive'] .post-item-link {
+    padding-left: 14px;
+  }
+
   .post-item[data-variant='archive'] .post-item-link:hover {
     background: color-mix(in oklab, var(--color-surface-raised) 60%, transparent);
   }
@@ -321,6 +325,10 @@ const { title, description, pubDate, updatedDate, category, tags } = post.data;
       flex-direction: column;
       gap: 4px;
       padding: 16px 4px;
+    }
+
+    .post-item[data-variant='archive'] .post-item-link {
+      padding: 16px 8px 16px 14px;
     }
 
     .post-date {

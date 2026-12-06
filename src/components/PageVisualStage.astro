@@ -367,6 +367,36 @@ const metaSegments = meta
   .page-stage.is-collapsed :global(.toggle-icon) {
     transform: rotate(180deg);
   }
+
+  /* 窄桌/平板/手机:主卡片贴近右侧边缘并向上压过舞台,按钮须抬出重叠区,折叠态同步预留标题间距 */
+  @media (max-width: 1360px) {
+    .stage-content {
+      padding-bottom: 120px;
+    }
+
+    .backdrop-toggle {
+      bottom: calc(clamp(40px, 5vw, 72px) + 12px);
+    }
+
+    .page-stage.is-collapsed .stage-content {
+      padding-bottom: calc(clamp(40px, 5vw, 72px) + 52px);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .stage-content {
+      padding-bottom: 92px;
+    }
+
+    .backdrop-toggle {
+      bottom: 38px;
+      right: 10px;
+    }
+
+    .page-stage.is-collapsed .stage-content {
+      padding-bottom: 84px;
+    }
+  }
 </style>
 
 <script>

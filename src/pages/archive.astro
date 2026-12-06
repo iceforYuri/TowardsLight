@@ -382,6 +382,31 @@ const avgWordsLabel =
       grid-template-columns: 1fr;
     }
   }
+
+  @media (max-width: 640px) {
+    .archive-top-row {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
+
+    .archive-readout-slot {
+      flex: 1 1 100%;
+      justify-items: start;
+      text-align: left;
+    }
+
+    .archive-readout-slot > :global(.fade-live),
+    .archive-readout-slot > :global(.fade-ghost) {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+
+    .ribbon-track {
+      height: 14px;
+      margin-block: 6px;
+    }
+  }
 </style>
 
 <script>

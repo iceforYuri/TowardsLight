@@ -74,7 +74,10 @@ const DEMO_TOKENS: Record<DemoTheme, DemoTokens> = {
 };
 
 const MIN_AUTO_HEIGHT = 140;
-const MAX_AUTO_HEIGHT = 860;
+const MAX_AUTO_HEIGHT_DESKTOP = 860;
+const MAX_AUTO_HEIGHT_MOBILE = 1280;
+const getMaxAutoHeight = () =>
+  window.innerWidth <= 640 ? MAX_AUTO_HEIGHT_MOBILE : MAX_AUTO_HEIGHT_DESKTOP;
 
 export function getActiveTheme(): DemoTheme {
   return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
@@ -412,7 +415,7 @@ export function initHtmlDemos(): void {
       if (!entry || entry.fixedHeight !== null) return;
       if (!entry.frame.contentWindow || e.source !== entry.frame.contentWindow) return;
 
-      const clamped = Math.min(MAX_AUTO_HEIGHT, Math.max(MIN_AUTO_HEIGHT, Math.round(data.height)));
+      const clamped = Math.min(getMaxAutoHeight(), Math.max(MIN_AUTO_HEIGHT, Math.round(data.height)));
       entry.frame.style.height = `${clamped}px`;
     },
     { signal },

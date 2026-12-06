@@ -1,7 +1,7 @@
 ---
 /**
- * 中宽屏(768–1279px)文章目录:
- * 页面右侧的小按钮，点击后从右侧滑出玻璃拟态目录抽屉。
+ * 中宽屏与移动端(<=1279px)文章目录:
+ * 768–1279px 右侧常驻圆钮；<768px 滚过正文内联目录后右下角接力出现，点击滑出玻璃拟态目录抽屉。
  */
 import Icon from './Icon.astro';
 import type { MarkdownHeading } from 'astro';
@@ -75,7 +75,7 @@ const levelOf = (depth: number) => Math.min(depth - minDepth, 5);
     display: none;
   }
 
-  @media (min-width: 768px) and (max-width: 1279px) {
+  @media (max-width: 1279px) {
     .toc-drawer-root {
       display: block;
     }
@@ -107,6 +107,32 @@ const levelOf = (depth: number) => Math.min(depth - minDepth, 5);
     color: var(--color-accent-text);
     border-color: var(--color-accent);
     transform: translateY(-50%) scale(1.05);
+  }
+
+  @media (max-width: 767px) {
+    .drawer-button {
+      top: auto;
+      right: 16px;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px) scale(0.92);
+      transition:
+        opacity 0.22s ease,
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        color 0.2s ease,
+        border-color 0.2s ease;
+    }
+
+    .drawer-button.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .drawer-button.is-visible:hover {
+      transform: scale(1.05);
+    }
   }
 
   .drawer-overlay {
@@ -257,7 +283,22 @@ const levelOf = (depth: number) => Math.min(depth - minDepth, 5);
 </style>
 
 <script>
+  let drawerCtrl: AbortController | undefined;
+  let drawerIo: IntersectionObserver | undefined;
+  let drawerCloseTimer: number | undefined;
+
+  function cleanupTocDrawer() {
+    drawerCtrl?.abort();
+    drawerCtrl = undefined;
+    drawerIo?.disconnect();
+    drawerIo = undefined;
+    window.clearTimeout(drawerCloseTimer);
+    drawerCloseTimer = undefined;
+    document.body.style.overflow = '';
+  }
+
   function initTocDrawer() {
+    cleanupTocDrawer();
     const root = document.querySelector<HTMLElement>('[data-toc-drawer]');
     if (!root) return;
     const openBtn = root.querySelector<HTMLButtonElement>('[data-drawer-open]');
@@ -266,7 +307,11 @@ const levelOf = (depth: number) => Math.min(depth - minDepth, 5);
     const panel = root.querySelector<HTMLElement>('[data-drawer-panel]');
     if (!openBtn || !overlay || !panel) return;
 
+    drawerCtrl = new AbortController();
+    const { signal } = drawerCtrl;
+
     const open = () => {
+      window.clearTimeout(drawerCloseTimer);
       overlay.hidden = false;
       panel.hidden = false;
       requestAnimationFrame(() => {
@@ -278,23 +323,52 @@ const levelOf = (depth: number) => Math.min(depth - minDepth, 5);
     };
 
     const close = () => {
+      window.clearTimeout(drawerCloseTimer);
       overlay.classList.remove('is-open');
       panel.classList.remove('is-open');
       openBtn.setAttribute('aria-expanded', 'false');
       document.body.style.overflow = '';
-      setTimeout(() => {
+      drawerCloseTimer = window.setTimeout(() => {
         overlay.hidden = true;
         panel.hidden = true;
       }, 300);
     };
 
-    openBtn.addEventListener('click', open);
-    closeBtn?.addEventListener('click', close);
-    overlay.addEventListener('click', close);
-    panel.querySelectorAll('a').forEach((a) => a.addEventListener('click', close));
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && openBtn.getAttribute('aria-expanded') === 'true') close();
-    });
+    openBtn.addEventListener('click', open, { signal });
+    closeBtn?.addEventListener('click', close, { signal });
+    overlay.addEventListener('click', close, { signal });
+    panel.querySelectorAll('a').forEach((a) => a.addEventListener('click', close, { signal }));
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape' && openBtn.getAttribute('aria-expanded') === 'true') close();
+      },
+      { signal },
+    );
+
+    const setBtnVisible = (show: boolean) => openBtn.classList.toggle('is-visible', show);
+    const mobileToc = document.querySelector<HTMLElement>('.toc-mobile');
+    if (mobileToc && 'IntersectionObserver' in window) {
+      drawerIo = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          setBtnVisible(
+            entry.boundingClientRect.height > 0 &&
+              !entry.isIntersecting &&
+              entry.boundingClientRect.bottom <= 0,
+          );
+        },
+        { threshold: 0 },
+      );
+      drawerIo.observe(mobileToc);
+    } else {
+      const onScroll = () => setBtnVisible(window.scrollY > 260);
+      window.addEventListener('scroll', onScroll, { passive: true, signal });
+      onScroll();
+    }
   }
+
+  document.addEventListener('astro:before-swap', cleanupTocDrawer);
   document.addEventListener('astro:page-load', initTocDrawer);
 </script>

@@ -9,6 +9,20 @@ export function initMermaidFigures(): void {
     .forEach((fig) => {
       fig.dataset.mmdBound = '1';
 
+      let hasWideSvg = false;
+      fig.querySelectorAll<SVGSVGElement>('.mermaid-canvas svg').forEach((svg) => {
+        const vbParts = svg.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number) ?? [];
+        const vbW = vbParts[2];
+        if (vbParts.length >= 4 && Number.isFinite(vbW) && vbW > 500) {
+          const minW = Math.min(Math.round(vbW * 0.58), 960);
+          svg.style.setProperty('--mmd-min-w', `${minW}px`);
+          hasWideSvg = true;
+        }
+      });
+      if (hasWideSvg) {
+        fig.dataset.mmdScrollable = '1';
+      }
+
       const openZoom = () => {
         if (fig.dataset.view === 'code') return;
         document.dispatchEvent(

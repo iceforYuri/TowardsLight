@@ -255,6 +255,12 @@ button {
   padding-inline: clamp(16px, 4vw, 40px);
 }
 
+@media (max-width: 640px) {
+  .shell-container {
+    padding-inline: 10px;
+  }
+}
+
 /* ============ 动效克制:尊重用户偏好 ============ */
 
 @media (prefers-reduced-motion: reduce) {
