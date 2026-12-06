@@ -5,17 +5,31 @@
  * 明暗主题各渲一份 SVG → 包成 figure(放大查看 / 图·代码切换 / 复制),
  * 原代码块保留为「代码」视图(复制按钮与语言徽章由 code-copy 与 langBadge 逻辑自动接管)。
  *
+ * 环境适配:
+ * - 本地 Windows/macOS 及已安装 Playwright 浏览器的环境:沿用 Playwright 默认 Chromium；
+ * - Vercel / 无头 Linux 容器(如 Amazon Linux 2023):自动切换 @sparticuz/chromium，无需 apt-get / playwright install；
+ * - 字体同步:按图内字符码点抽取 public/fonts/fonts.css 中匹配的 TL Sans 400 woff2 切片注入浏览器，
+ *   避免精简容器中缺少中文字体导致节点测宽偏移。
+ *
  * 视觉:look: 'classic' + theme: 'base' + 宣纸三色池 themeVariables + 微圆角细线 themeCSS,
  * 脱离 Mermaid 默认紫黄配色,与正文卡片/M3 环/表格保持同一几何质感。
  *
  * 兜底:chromium 不可用(CI 缺依赖等)或图源语法错误 → 保留原代码块并告警,
  * 构建不炸。与 image-guard 同一哲学。
  */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createMermaidRenderer } from 'mermaid-isomorphic';
 
-let renderer = null;
+let rendererPromise = null;
 let broken = false;
 let seq = 0;
+
+let fontSlicesCache = null;
+let tmpFontDir = null;
+const fontCssUrlCache = new Map();
 
 const FONT_STACK = "'TL Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 
@@ -113,33 +127,197 @@ const BASE_CONFIG = {
   flowchart: { curve: 'basis', nodeSpacing: 36, rankSpacing: 44, padding: 14 },
 };
 
-async function renderDual(source) {
-  if (broken) return null;
+function parseUnicodeRanges(rangeStr) {
+  return rangeStr
+    .split(',')
+    .map((part) => part.trim().replace(/^U\+/i, ''))
+    .filter(Boolean)
+    .map((part) => {
+      const [startHex, endHex] = part.split('-');
+      const start = Number.parseInt(startHex, 16);
+      const end = endHex ? Number.parseInt(endHex, 16) : start;
+      return [start, end];
+    })
+    .filter(([start, end]) => Number.isFinite(start) && Number.isFinite(end));
+}
+
+/** 从 public/fonts/fonts.css 读取并缓存 TL Sans 400 的按 unicode-range 切分块 */
+function loadTlSansSlices() {
+  if (fontSlicesCache !== null) return fontSlicesCache;
+  const fontsCssPath = path.resolve(import.meta.dirname, '../../public/fonts/fonts.css');
+  if (!fs.existsSync(fontsCssPath)) {
+    fontSlicesCache = [];
+    return fontSlicesCache;
+  }
+
+  const fontsDirUrl = pathToFileURL(path.dirname(fontsCssPath)).href.replace(/\/$/, '');
+  const raw = fs.readFileSync(fontsCssPath, 'utf8');
+  const blocks = [...raw.matchAll(/@font-face\s*\{[\s\S]*?\}/g)].map((m) => m[0]);
+
+  const slices = [];
+  for (const rawBlock of blocks) {
+    if (!rawBlock.includes("'TL Sans'") || !/font-weight:\s*400\b/.test(rawBlock)) continue;
+    const rangeMatch = rawBlock.match(/unicode-range:\s*([^;]+);/i);
+    if (!rangeMatch) continue;
+    const ranges = parseUnicodeRanges(rangeMatch[1]);
+    if (!ranges.length) continue;
+    const block = rawBlock.replace(/url\(\.\/([^)]+)\)/g, (_m, rel) => `url("${fontsDirUrl}/${rel}")`);
+    slices.push({ idx: slices.length, ranges, block });
+  }
+
+  fontSlicesCache = slices;
+  return fontSlicesCache;
+}
+
+/**
+ * 为一组 Mermaid 图源码生成按字符按需裁剪的 TL Sans 字体 CSS 文件（存于系统临时目录）。
+ * 只加载本页图谱真正用到的字形分片，避免将 300+ 个 woff2 全量喂给 Chromium。
+ */
+function resolveFontCssUrl(sources) {
+  const slices = loadTlSansSlices();
+  if (!slices.length) return undefined;
+
+  const cps = new Set();
+  for (const src of sources) {
+    for (const ch of src) {
+      const cp = ch.codePointAt(0);
+      if (cp !== undefined) cps.add(cp);
+    }
+  }
+  if (!cps.size) return undefined;
+
+  const picked = slices.filter((slice) => {
+    for (const cp of cps) {
+      for (const [start, end] of slice.ranges) {
+        if (cp >= start && cp <= end) return true;
+      }
+    }
+    return false;
+  });
+  if (!picked.length) return undefined;
+
+  const key = picked.map((s) => s.idx).join('-');
+  const cached = fontCssUrlCache.get(key);
+  if (cached) return cached;
+
+  if (!tmpFontDir) {
+    tmpFontDir = path.join(os.tmpdir(), `towardslight-mermaid-${process.pid}`);
+    fs.mkdirSync(tmpFontDir, { recursive: true });
+    process.once('exit', () => {
+      try {
+        fs.rmSync(tmpFontDir, { recursive: true, force: true });
+      } catch {
+        // 清理临时字体目录失败不阻塞进程退出
+      }
+    });
+  }
+
+  const outFile = path.join(tmpFontDir, `tl-sans-${fontCssUrlCache.size}.css`);
+  fs.writeFileSync(
+    outFile,
+    picked.map((s) => s.block).join('\n'),
+    'utf8',
+  );
+  const fileUrl = pathToFileURL(outFile);
+  fontCssUrlCache.set(key, fileUrl);
+  return fileUrl;
+}
+
+/** 在 Vercel / 无系统 Chromium 依赖的 Linux 环境中解析 @sparticuz/chromium 启动参数 */
+async function resolveLaunchOptions() {
+  if (process.platform !== 'linux') return undefined;
+
+  let hasPlaywrightBrowser = false;
   try {
-    renderer ??= createMermaidRenderer();
+    const { chromium } = await import('playwright');
+    const defPath = chromium.executablePath();
+    hasPlaywrightBrowser = Boolean(defPath && fs.existsSync(defPath));
+  } catch {
+    hasPlaywrightBrowser = false;
+  }
+
+  if (hasPlaywrightBrowser && !process.env.VERCEL) {
+    return undefined;
+  }
+
+  try {
+    // 若运行于未带 VERCEL 标记的 Amazon Linux 2023 容器，导入前补齐运行时提示以触发 al2023.tar.br 解压
+    if (!process.env.VERCEL && !process.env.AWS_EXECUTION_ENV && !process.env.AWS_LAMBDA_JS_RUNTIME) {
+      try {
+        const osRelease = fs.readFileSync('/etc/os-release', 'utf8');
+        if (/amzn/i.test(osRelease) && /2023/.test(osRelease)) {
+          process.env.AWS_LAMBDA_JS_RUNTIME = 'nodejs24.x';
+        }
+      } catch {
+        // 非标准系统或无权读取 /etc/os-release 时跳过
+      }
+    }
+
+    const mod = await import('@sparticuz/chromium');
+    const sparticuz = mod.default ?? mod;
+    sparticuz.setGraphicsMode = false;
+    const executablePath = await sparticuz.executablePath();
+    // 剔除带引号的 --headless='shell'，由 Playwright 自身的 headless: true 统一接管无头标志
+    const args = sparticuz.args.filter((arg) => typeof arg === 'string' && !arg.startsWith('--headless'));
+    return { executablePath, args, headless: true };
+  } catch (e) {
+    console.warn('[mermaid] @sparticuz/chromium 初始化失败,回退默认浏览器:', e);
+    return undefined;
+  }
+}
+
+async function getRenderer() {
+  rendererPromise ??= resolveLaunchOptions().then((launchOptions) =>
+    createMermaidRenderer(launchOptions ? { launchOptions } : undefined),
+  );
+  return rendererPromise;
+}
+
+function isBrowserEnvError(err) {
+  const msg = (err && (err.message || err.reason?.message)) || String(err);
+  return /browser|chromium|playwright|Executable|launch|shared libraries|libnss|ENOENT/i.test(msg);
+}
+
+/** 批量渲染同一篇文章中的全部 Mermaid 图（明暗两套各自复用同一次浏览器实例） */
+async function renderBatch(sources) {
+  if (broken || !sources.length) return sources.map(() => null);
+  try {
+    const render = await getRenderer();
     const id = seq++;
+    const fontCssUrl = resolveFontCssUrl(sources);
     // mermaid-isomorphic 共享浏览器不支持并发调用(结果会丢),明暗两份串行渲
-    const light = (
-      await renderer([source], {
-        mermaidConfig: { ...BASE_CONFIG, themeVariables: LIGHT_VARS },
-        prefix: `mmd-l${id}-`,
-      })
-    )[0];
-    const dark = (
-      await renderer([source], {
-        mermaidConfig: { ...BASE_CONFIG, themeVariables: DARK_VARS },
-        prefix: `mmd-d${id}-`,
-      })
-    )[0];
-    if (!light || light.status !== 'fulfilled') throw light?.reason ?? new Error('渲染无结果');
-    if (!dark || dark.status !== 'fulfilled') throw dark?.reason ?? new Error('渲染无结果');
-    return [light.value.svg, dark.value.svg];
+    const light = await render(sources, {
+      css: fontCssUrl,
+      mermaidConfig: { ...BASE_CONFIG, themeVariables: LIGHT_VARS },
+      prefix: `mmd-l${id}-`,
+    });
+    const dark = await render(sources, {
+      css: fontCssUrl,
+      mermaidConfig: { ...BASE_CONFIG, themeVariables: DARK_VARS },
+      prefix: `mmd-d${id}-`,
+    });
+
+    return sources.map((_src, i) => {
+      const l = light[i];
+      const d = dark[i];
+      if (!l || l.status !== 'fulfilled') {
+        const reason = l?.reason ?? new Error('浅色图渲染无结果');
+        console.warn('[mermaid] 渲染失败,保留为代码块:', reason);
+        if (isBrowserEnvError(reason)) broken = true;
+        return null;
+      }
+      if (!d || d.status !== 'fulfilled') {
+        const reason = d?.reason ?? new Error('深色图渲染无结果');
+        console.warn('[mermaid] 渲染失败,保留为代码块:', reason);
+        if (isBrowserEnvError(reason)) broken = true;
+        return null;
+      }
+      return [l.value.svg, d.value.svg];
+    });
   } catch (e) {
     console.warn('[mermaid] 渲染失败,保留为代码块:', e);
-    const msg = (e && (e.message || e.reason?.message)) || String(e);
-    // 语法错误只影响单图;浏览器/环境问题直接熔断,后续图不再尝试
-    if (/browser|chromium|playwright|Executable|launch/i.test(msg)) broken = true;
-    return null;
+    if (isBrowserEnvError(e)) broken = true;
+    return sources.map(() => null);
   }
 }
 
@@ -173,11 +351,16 @@ export function rehypeMermaid() {
     });
     if (!jobs.length) return;
 
-    for (const { node, parent, index } of jobs) {
+    const sources = jobs.map(({ node }) => {
       const code = node.children.find((c) => c.type === 'element' && c.tagName === 'code');
-      const source = textOf(code).trim();
-      const dual = await renderDual(source);
+      return textOf(code).trim();
+    });
+    const duals = await renderBatch(sources);
+
+    for (let i = 0; i < jobs.length; i++) {
+      const dual = duals[i];
       if (!dual) continue; // 兜底:原样保留
+      const { node, parent, index } = jobs[i];
 
       // 源码视图:保持 astro-code 结构(hast 属性驼峰式);dataCopyBound 让
       // code-copy 跳过它——复制键收进 figure 的工具排,不在 pre 里重复注入
@@ -209,11 +392,11 @@ export function rehypeMermaid() {
         type: 'element',
         tagName: 'button',
         properties: { type: 'button', className: ['mmd-btn', cls], ariaLabel: label, title: label },
-        children: icons.map((i) => ({
+        children: icons.map((ic) => ({
           type: 'element',
           tagName: 'span',
-          properties: { className: ['mmd-ic', i[1]], ariaHidden: 'true' },
-          children: [svgIcon(i[0])],
+          properties: { className: ['mmd-ic', ic[1]], ariaHidden: 'true' },
+          children: [svgIcon(ic[0])],
         })),
       });
 
