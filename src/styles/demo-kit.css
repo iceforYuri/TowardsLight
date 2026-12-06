@@ -141,7 +141,7 @@ body {
   justify-content: space-between;
   gap: 8px 12px;
   padding: 10px 14px;
-  background: var(--blog-surface-raised);
+  background: transparent;
   border-bottom: 1px solid var(--blog-hairline);
 }
 

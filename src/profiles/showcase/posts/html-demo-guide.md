@@ -70,6 +70,12 @@ tags: [使用说明, Markdown, HTML]
 | 数据展示 | `.tl-badge`、`.tl-bar-list` / `.tl-bar-track` / `.tl-bar-fill` | 状态小签与 4px 微圆角数据条（`.is-accent` / `.is-contrast` / `.is-steel`） |
 | 提示轨迹 | `.tl-callout`、`.tl-note`、`.tl-trace` / `.tl-trace-item`、`.tl-code` | 直条 Callout、均等细框 Note、流水日志与等宽输出区 |
 
+> [!TIP] 轻量交互编写倾向
+>
+> 1. 当「会动的插图」而非后台控制台来写：每张卡优先围绕 **1 个视觉主角 + 1 组核心交互** 展开，保留充足留白。
+> 2. 离散对照优先放 **3–4 个场景预设**；若需展示连续演变或阈值拐点，再额外配 **1 根滑块** 作过程微调。
+> 3. 长段解释留给文章正文与 `FIG.` 图注，部件内部尽量只保留 **1 行动态读数** 与必要的数据口径标注。
+
 下面是一个直接用上述原语拼装的内联演示，无需任何第三方库即可自适应排版并响应站点明暗切换：
 
 ```html demo title="TL Demo Kit 原语速览" caption="切换交互色板、开关与滑块，观察 TL Demo Kit 原语的实时联动与自适应排版"
