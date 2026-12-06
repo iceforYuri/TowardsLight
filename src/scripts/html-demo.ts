@@ -2,11 +2,13 @@
  * 交互 HTML Demo 客户端桥接与沙箱控制器（方案 A · 纯预览）：
  *
  * - 通过 IntersectionObserver 懒挂载 srcdoc（严格 sandbox="allow-scripts allow-forms allow-modals"，无 allow-same-origin）
- * - 为内联片段与完整 HTML 文档注入博客明暗主题 CSS 变量（--blog-*）
+ * - 为内联片段与完整 HTML 文档注入博客明暗主题 CSS 变量（--blog-*）与 TL Demo Kit 样式底座（demo-kit.css）
+ * - 自动同步所有 range 滑块的左侧填充进度（--tl-range-pct）
  * - 监听子 iframe 的 postMessage，校验 e.source === frame.contentWindow 后自适应高度
  * - 监听 html[data-theme] 变化，向已挂载的普通与全屏 Demo 实时广播主题更新
  * - 支持一键重置，以及派发 lightbox:open-html-demo 事件打开全屏预览
  */
+import demoKitCss from '../styles/demo-kit.css?raw';
 
 export type DemoTheme = 'light' | 'dark';
 
@@ -14,10 +16,13 @@ interface DemoTokens {
   bg: string;
   card: string;
   surface: string;
+  surfaceRaised: string;
   well: string;
   text: string;
   muted: string;
   border: string;
+  hairline: string;
+  inkRing: string;
   accent: string;
   accentSoft: string;
   accentText: string;
@@ -32,10 +37,13 @@ const DEMO_TOKENS: Record<DemoTheme, DemoTokens> = {
     bg: '#f4f5f1',
     card: '#fdfdfa',
     surface: '#ffffff',
+    surfaceRaised: '#fafaf7',
     well: '#f0f1eb',
     text: '#1b1d1a',
     muted: '#6b6f67',
     border: '#e4e6de',
+    hairline: 'rgb(27 29 26 / 0.09)',
+    inkRing: 'rgb(27 29 26 / 0.08)',
     accent: '#bc6353',
     accentSoft: 'rgba(188, 99, 83, 0.1)',
     accentText: '#a4532f',
@@ -48,10 +56,13 @@ const DEMO_TOKENS: Record<DemoTheme, DemoTokens> = {
     bg: '#171916',
     card: '#23271f',
     surface: '#2a2f26',
+    surfaceRaised: '#272c23',
     well: '#1b1e18',
     text: '#ecede5',
     muted: '#9ea49a',
     border: '#363b32',
+    hairline: 'rgb(236 237 229 / 0.1)',
+    inkRing: 'rgb(255 255 255 / 0.09)',
     accent: '#d6a36a',
     accentSoft: 'rgba(214, 163, 106, 0.13)',
     accentText: '#e0b57f',
@@ -78,10 +89,13 @@ function buildTokenDeclarations(theme: DemoTheme): string {
     `--blog-bg: ${t.bg}`,
     `--blog-card: ${t.card}`,
     `--blog-surface: ${t.surface}`,
+    `--blog-surface-raised: ${t.surfaceRaised}`,
     `--blog-well: ${t.well}`,
     `--blog-text: ${t.text}`,
     `--blog-muted: ${t.muted}`,
     `--blog-border: ${t.border}`,
+    `--blog-hairline: ${t.hairline}`,
+    `--blog-ink-ring: ${t.inkRing}`,
     `--blog-accent: ${t.accent}`,
     `--blog-accent-soft: ${t.accentSoft}`,
     `--blog-accent-text: ${t.accentText}`,
@@ -110,10 +124,13 @@ function buildBridgeScript(demoId: string, autoResize: boolean): string {
     '    s.setProperty("--blog-bg", tk.bg);',
     '    s.setProperty("--blog-card", tk.card);',
     '    s.setProperty("--blog-surface", tk.surface);',
+    '    s.setProperty("--blog-surface-raised", tk.surfaceRaised);',
     '    s.setProperty("--blog-well", tk.well);',
     '    s.setProperty("--blog-text", tk.text);',
     '    s.setProperty("--blog-muted", tk.muted);',
     '    s.setProperty("--blog-border", tk.border);',
+    '    s.setProperty("--blog-hairline", tk.hairline);',
+    '    s.setProperty("--blog-ink-ring", tk.inkRing);',
     '    s.setProperty("--blog-accent", tk.accent);',
     '    s.setProperty("--blog-accent-soft", tk.accentSoft);',
     '    s.setProperty("--blog-accent-text", tk.accentText);',
@@ -122,6 +139,25 @@ function buildBridgeScript(demoId: string, autoResize: boolean): string {
     '    s.setProperty("--blog-steel", tk.steel);',
     '    s.setProperty("--blog-steel-soft", tk.steelSoft);',
     '  }',
+    '  function syncRange(el){',
+    '    if (!el || el.tagName !== "INPUT" || el.type !== "range") return;',
+    '    var min = el.min === "" ? 0 : Number(el.min);',
+    '    var max = el.max === "" ? 100 : Number(el.max);',
+    '    var val = Number(el.value);',
+    '    var pct = max > min ? ((val - min) / (max - min)) * 100 : 0;',
+    '    if (!Number.isFinite(pct)) pct = 0;',
+    '    pct = Math.max(0, Math.min(100, pct));',
+    '    el.style.setProperty("--tl-range-pct", pct.toFixed(2) + "%");',
+    '  }',
+    '  function syncAllRanges(){',
+    '    document.querySelectorAll(\'input[type="range"]\').forEach(syncRange);',
+    '  }',
+    '  syncAllRanges();',
+    '  window.addEventListener("DOMContentLoaded", syncAllRanges);',
+    '  window.addEventListener("load", syncAllRanges);',
+    '  document.addEventListener("input", function(e){ syncRange(e.target); }, true);',
+    '  document.addEventListener("change", function(e){ syncRange(e.target); }, true);',
+    '  document.addEventListener("click", function(){ requestAnimationFrame(syncAllRanges); }, true);',
     '  window.addEventListener("message", function(e){',
     '    if (e.source !== window.parent) return;',
     '    if (e.data && e.data.type === "blog:theme") applyTheme(e.data.theme);',
@@ -181,7 +217,7 @@ function buildBridgeScript(demoId: string, autoResize: boolean): string {
 }
 
 function injectIntoFullDocument(rawCode: string, demoId: string, theme: DemoTheme, autoResize: boolean): string {
-  const tokenStyle = `<style data-blog-tokens>:root { ${buildTokenDeclarations(theme)}; }</style>`;
+  const tokenStyle = `<style data-blog-tokens>:root { ${buildTokenDeclarations(theme)}; }</style>\n<style data-blog-kit>\n${demoKitCss}\n</style>`;
   const bridge = buildBridgeScript(demoId, autoResize);
 
   let html = rawCode;
@@ -227,9 +263,8 @@ export function buildDemoSrcdoc(
 
   const baseCss = [
     `:root { ${buildTokenDeclarations(theme)}; }`,
-    '*, *::before, *::after { box-sizing: border-box; }',
-    'body { margin: 0; padding: 18px; font-family: var(--blog-font-body); color: var(--blog-text); background: transparent; line-height: 1.6; }',
-    '#__demo_root__ { display: flow-root; }',
+    '#__demo_root__ { display: flow-root; padding: 16px; }',
+    '#__demo_root__:has(> .tl-demo) { padding: 0; }',
   ].join('\n');
 
   return [
@@ -239,6 +274,7 @@ export function buildDemoSrcdoc(
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<style data-blog-tokens>\n${baseCss}\n</style>`,
+    `<style data-blog-kit>\n${demoKitCss}\n</style>`,
     '</head>',
     '<body>',
     `<div id="__demo_root__">\n${rawCode}\n</div>`,
