@@ -703,6 +703,64 @@ html[data-typewriter='on'] [data-typewriter][data-done] [data-typewriter-text] {
   opacity: 1;
 }
 
+[data-glow='chip'] {
+  --glow-color: var(--color-accent);
+  --mx: 50%;
+  --my: 50%;
+  --prox: 0;
+}
+
+[data-glow='chip'] > :not(.chip-glow-surface):not(.chip-glow-border):not(.tag-glow-bg):not(.tag-glow-rim) {
+  position: relative;
+  z-index: 2;
+}
+
+.chip-glow-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: radial-gradient(
+    105px circle at var(--mx) var(--my),
+    color-mix(in oklab, var(--glow-color) var(--glow-chip-alpha), transparent),
+    transparent 74%
+  );
+  transition: opacity 0.25s ease;
+}
+
+.chip-glow-border {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: calc(var(--prox, 0) * 0.92);
+  background: radial-gradient(
+    90px circle at var(--mx) var(--my),
+    color-mix(in oklab, var(--glow-color) var(--glow-chip-rim-alpha), transparent),
+    transparent 74%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  transition: opacity 0.22s ease;
+}
+
+[data-glow='chip']:hover .chip-glow-surface,
+[data-glow='chip']:focus-visible .chip-glow-surface,
+[data-glow='chip']:hover .chip-glow-border,
+[data-glow='chip']:focus-visible .chip-glow-border {
+  opacity: 1;
+}
+
 /* ============ 统计与筛选共通工具 ============ */
 
 .tnum {

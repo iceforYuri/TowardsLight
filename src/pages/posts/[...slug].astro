@@ -144,8 +144,10 @@ const jsonLd = {
           <ul class="article-tags" aria-label="文章标签">
             {tags.map((tag) => (
               <li>
-                <a href={u(`/tags/${encodeURIComponent(tag)}`)} class="tag-pill font-mono">
-                  #{tag}
+                <a href={u(`/tags/${encodeURIComponent(tag)}`)} class="tag-pill font-mono" data-glow="chip">
+                  <span class="chip-glow-surface" aria-hidden="true"></span>
+                  <span class="chip-glow-border" aria-hidden="true"></span>
+                  <span class="tag-pill-text">#{tag}</span>
                 </a>
               </li>
             ))}
@@ -429,11 +431,10 @@ const jsonLd = {
   }
 
   .tag-pill {
-    display: inline-block;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
     max-width: 220px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     padding: 4px 12px;
     font-size: var(--text-sm);
     font-weight: var(--weight-label);
@@ -443,12 +444,23 @@ const jsonLd = {
     border-radius: 999px;
     transition:
       color 0.2s ease,
-      border-color 0.2s ease;
+      border-color 0.2s ease,
+      box-shadow 0.25s ease,
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .tag-pill:hover {
+  .tag-pill-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tag-pill:hover,
+  .tag-pill:focus-visible {
     color: var(--color-accent-text);
-    border-color: var(--color-accent);
+    transform: translateY(-1.5px);
+    box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--glow-color) 36%, transparent);
   }
 
 </style>

@@ -18,10 +18,13 @@ const year = new Date().getFullYear();
           <a
             href={u(link.href)}
             class="footer-link"
+            data-glow="chip"
             {...(link.href.startsWith('http')
               ? { target: '_blank', rel: 'noopener noreferrer' }
               : {})}
           >
+            <span class="chip-glow-surface" aria-hidden="true"></span>
+            <span class="chip-glow-border" aria-hidden="true"></span>
             <Icon name={link.icon} size={14} />
             <span>{link.label}</span>
           </a>
@@ -81,6 +84,7 @@ const year = new Date().getFullYear();
 
   /* 胶囊式图标 + 文字 */
   .footer-link {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -95,15 +99,15 @@ const year = new Date().getFullYear();
     transition:
       color 0.2s ease,
       border-color 0.2s ease,
-      background-color 0.2s ease,
-      transform 0.2s ease;
+      box-shadow 0.25s ease,
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .footer-link:hover {
+  .footer-link:hover,
+  .footer-link:focus-visible {
     color: var(--color-accent-text);
-    border-color: var(--color-accent);
-    background: var(--color-accent-soft);
-    transform: translateY(-1px);
+    transform: translateY(-1.5px);
+    box-shadow: 0 6px 18px -6px color-mix(in oklab, var(--glow-color) 36%, transparent);
   }
 
   .footer-meta {
