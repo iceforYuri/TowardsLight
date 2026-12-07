@@ -6,9 +6,9 @@
  * - 尊重 prefers-reduced-motion: reduce，触控指针不触发持续追踪。
  */
 
-const OUTER_REACH = 68;
-const INNER_REACH = 52;
-const FILL_OUTER_REACH = 28;
+const OUTER_REACH = 76;
+const INNER_REACH = 60;
+const FILL_OUTER_REACH = 44;
 const PAD = 2;
 const VIEWPORT_PAD = 24;
 
@@ -65,7 +65,7 @@ function updateCard(card: HTMLElement, cx: number, cy: number) {
   if (outDist > 0) {
     edgeProx = outDist <= OUTER_REACH ? 1 - outDist / OUTER_REACH : 0;
   } else {
-    edgeProx = inDist <= INNER_REACH ? Math.pow(Math.max(0, 1 - inDist / INNER_REACH), 1.35) : 0;
+    edgeProx = inDist <= INNER_REACH ? Math.pow(Math.max(0, 1 - inDist / INNER_REACH), 1.15) : 0;
   }
 
   if (edgeProx <= 0.001) {
@@ -84,21 +84,23 @@ function updateCard(card: HTMLElement, cx: number, cy: number) {
   const svgW = rect.width + PAD * 2;
   svg.style.top = `${visTop}px`;
   svg.style.left = `${-PAD}px`;
-  svg.setAttribute('width', svgW.toFixed(1));
-  svg.setAttribute('height', sliceH.toFixed(1));
-  svg.setAttribute('viewBox', `0 0 ${svgW.toFixed(1)} ${sliceH.toFixed(1)}`);
+  svg.style.width = `${svgW}px`;
+  svg.style.height = `${sliceH}px`;
+  svg.setAttribute('width', svgW.toFixed(2));
+  svg.setAttribute('height', sliceH.toFixed(2));
+  svg.setAttribute('viewBox', `0 0 ${svgW.toFixed(2)} ${sliceH.toFixed(2)}`);
 
   fillRect.setAttribute('x', String(PAD));
   fillRect.setAttribute('y', String(-visTop));
-  fillRect.setAttribute('width', rect.width.toFixed(1));
-  fillRect.setAttribute('height', rect.height.toFixed(1));
+  fillRect.setAttribute('width', rect.width.toFixed(2));
+  fillRect.setAttribute('height', rect.height.toFixed(2));
   fillRect.setAttribute('rx', String(radius));
   fillRect.setAttribute('ry', String(radius));
 
   rimRect.setAttribute('x', String(PAD - 0.5));
   rimRect.setAttribute('y', String(-visTop - 0.5));
-  rimRect.setAttribute('width', (rect.width + 1).toFixed(1));
-  rimRect.setAttribute('height', (rect.height + 1).toFixed(1));
+  rimRect.setAttribute('width', (rect.width + 1).toFixed(2));
+  rimRect.setAttribute('height', (rect.height + 1).toFixed(2));
   rimRect.setAttribute('rx', String(radius + 0.5));
   rimRect.setAttribute('ry', String(radius + 0.5));
 
