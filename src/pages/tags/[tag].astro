@@ -26,7 +26,7 @@ const { tag, posts } = Astro.props;
     meta={`${posts.length} 篇文章`}
   />
   <div class="shell-container">
-    <FloatingMainCard overlap="stage">
+    <FloatingMainCard overlap="stage" tone="steel">
       <PostList posts={posts} showUpdated />
       <p class="back-line">
         <a href={u('/tags')}>← 返回所有标签</a>
