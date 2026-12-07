@@ -254,14 +254,47 @@ const { panels, interval } = site.flipRow;
 <script>
   function initFlipRow() {
     document.querySelectorAll<HTMLElement>('[data-flip-row]').forEach((root) => {
+      if (root.dataset.flipBound === 'true') return;
+      root.dataset.flipBound = 'true';
+
       const panels = [...root.querySelectorAll<HTMLElement>('[data-flip-panel]')];
       const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-flip-dot]')];
       if (panels.length < 2) return;
 
       const interval = Number(root.dataset.interval) || 5000;
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let current = 0;
+      const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let current = Math.max(
+        0,
+        panels.findIndex((p) => p.dataset.active === 'true'),
+      );
       let timer: number | undefined;
+      let hovered = root.matches(':hover');
+      let focused = root.contains(document.activeElement);
+
+      const hasSelectionInside = () => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || sel.rangeCount === 0) return false;
+        for (let i = 0; i < sel.rangeCount; i++) {
+          const range = sel.getRangeAt(i);
+          try {
+            if (
+              root.contains(range.startContainer) ||
+              root.contains(range.endContainer) ||
+              range.intersectsNode(root)
+            ) {
+              return true;
+            }
+          } catch {
+            if (root.contains(range.startContainer) || root.contains(range.endContainer)) {
+              return true;
+            }
+          }
+        }
+        return false;
+      };
+
+      const shouldPause = () =>
+        reducedQuery.matches || hovered || focused || hasSelectionInside();
 
       const show = (next: number) => {
         if (next === current) return;
@@ -275,34 +308,71 @@ const { panels, interval } = site.flipRow;
         current = next;
       };
 
-      const start = () => {
-        if (reduced) return;
-        stop();
-        timer = window.setInterval(() => show((current + 1) % panels.length), interval);
-      };
-
       const stop = () => {
         if (timer) window.clearInterval(timer);
         timer = undefined;
       };
 
-      // 悬停或聚焦时暂停，不翻走正在看的内容
-      root.addEventListener('mouseenter', stop);
-      root.addEventListener('mouseleave', start);
-      root.addEventListener('focusin', stop);
-      root.addEventListener('focusout', start);
+      const start = () => {
+        stop();
+        if (shouldPause()) return;
+        timer = window.setInterval(() => show((current + 1) % panels.length), interval);
+      };
+
+      const sync = () => {
+        if (shouldPause()) {
+          stop();
+        } else if (!timer) {
+          start();
+        }
+      };
+
+      // 悬停、键盘聚焦或文本选中时暂停，三者任一生效都不自动翻走
+      root.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'touch') {
+          hovered = true;
+          sync();
+        }
+      });
+      root.addEventListener('pointerleave', (e) => {
+        if (e.pointerType !== 'touch') {
+          hovered = false;
+          sync();
+        }
+      });
+      root.addEventListener('focusin', () => {
+        focused = true;
+        sync();
+      });
+      root.addEventListener('focusout', (e) => {
+        focused = e.relatedTarget instanceof Node && root.contains(e.relatedTarget);
+        sync();
+      });
+      document.addEventListener('selectionchange', sync);
+      reducedQuery.addEventListener('change', sync);
 
       dots.forEach((dot, i) => {
-        dot.addEventListener('click', () => {
+        dot.addEventListener('click', (e) => {
           show(i);
+          // 鼠标/触控点按切换后移除按钮残留焦点，避免移开鼠标后因隐形焦点永久卡住；
+          // 键盘 Enter/Space（detail === 0）保留焦点继续暂停。
+          if (e.detail > 0) dot.blur();
           stop();
-          start();
+          if (!shouldPause()) start();
         });
       });
 
-      start();
+      sync();
 
-      document.addEventListener('astro:before-swap', stop, { once: true });
+      document.addEventListener(
+        'astro:before-swap',
+        () => {
+          stop();
+          document.removeEventListener('selectionchange', sync);
+          reducedQuery.removeEventListener('change', sync);
+        },
+        { once: true },
+      );
     });
   }
   document.addEventListener('astro:page-load', initFlipRow);
