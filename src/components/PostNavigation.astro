@@ -15,7 +15,7 @@ const { prev, next } = Astro.props;
   (prev || next) && (
     <nav class="post-nav" aria-label="上一篇 / 下一篇">
       {prev ? (
-        <a href={u(`/posts/${prev.id}`)} class="nav-card prev" data-glow="card">
+        <a href={u(`/posts/${prev.id}`)} class="nav-card prev" data-glow="card" data-tone="contrast">
           <span class="card-glow-surface" aria-hidden="true"></span>
           <span class="card-glow-border" aria-hidden="true"></span>
           <span class="nav-label font-mono">
@@ -28,7 +28,7 @@ const { prev, next } = Astro.props;
         <span />
       )}
       {next ? (
-        <a href={u(`/posts/${next.id}`)} class="nav-card next" data-glow="card">
+        <a href={u(`/posts/${next.id}`)} class="nav-card next" data-glow="card" data-tone="accent">
           <span class="card-glow-surface" aria-hidden="true"></span>
           <span class="card-glow-border" aria-hidden="true"></span>
           <span class="nav-label font-mono">
@@ -68,6 +68,16 @@ const { prev, next } = Astro.props;
       transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  .nav-card[data-tone='contrast'] {
+    --glow-color: var(--color-contrast);
+    --nav-hover-text: var(--color-contrast);
+  }
+
+  .nav-card[data-tone='accent'] {
+    --glow-color: var(--color-accent);
+    --nav-hover-text: var(--color-accent-text);
+  }
+
   .nav-card:hover {
     box-shadow: var(--shadow-raised);
     transform: translateY(-2px);
@@ -87,6 +97,7 @@ const { prev, next } = Astro.props;
     font-weight: var(--weight-label);
     letter-spacing: 0.06em;
     color: var(--color-muted);
+    transition: color 0.2s ease;
   }
 
   .nav-title {
@@ -101,8 +112,9 @@ const { prev, next } = Astro.props;
     transition: color 0.2s ease;
   }
 
+  .nav-card:hover .nav-label,
   .nav-card:hover .nav-title {
-    color: var(--color-accent-text);
+    color: var(--nav-hover-text, var(--color-accent-text));
   }
 
   .nav-date {

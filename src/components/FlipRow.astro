@@ -10,53 +10,58 @@ import { site } from '../data/site';
 import { u } from '../utils/url';
 
 const { panels, interval } = site.flipRow;
+const panelTones = ['accent', 'contrast'] as const;
 ---
 
 <div class="flip-row" data-flip-row data-interval={interval}>
   <div class="flip-viewport">
     {
-      panels.map((panel, i) => (
-        <div class="flip-panel" data-flip-panel data-active={i === 0 ? 'true' : 'false'}>
-          <span class="panel-label font-mono">{panel.label}</span>
-          <ul>
-            {panel.items.map((item) => (
-              <li>
-                {item.href ? (
-                  <a
-                    href={u(item.href)}
-                    class="panel-chip"
-                    data-glow="chip"
-                    {...(item.href.startsWith('http')
-                      ? { target: '_blank', rel: 'noopener noreferrer' }
-                      : {})}
-                  >
-                    <span class="chip-glow-surface" aria-hidden="true"></span>
-                    <span class="chip-glow-border" aria-hidden="true"></span>
-                    {item.icon && <Icon name={item.icon} size={13} />}
-                    <span>{item.text}</span>
-                    {item.href.startsWith('http') && (
-                      <Icon name="arrow-up-right" size={11} class="chip-external" />
-                    )}
-                  </a>
-                ) : item.icon ? (
-                  <span class="panel-chip is-plain" data-glow="chip">
-                    <span class="chip-glow-surface" aria-hidden="true"></span>
-                    <span class="chip-glow-border" aria-hidden="true"></span>
-                    <Icon name={item.icon} size={13} />
-                    <span>{item.text}</span>
-                  </span>
-                ) : (
-                  <span class="panel-chip is-plain" data-glow="chip">
-                    <span class="chip-glow-surface" aria-hidden="true"></span>
-                    <span class="chip-glow-border" aria-hidden="true"></span>
-                    <span>{item.text}</span>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))
+      panels.map((panel, i) => {
+        const tone = panelTones[i % panelTones.length];
+        return (
+          <div class="flip-panel" data-flip-panel data-tone={tone} data-active={i === 0 ? 'true' : 'false'}>
+            <span class="panel-label font-mono">{panel.label}</span>
+            <ul>
+              {panel.items.map((item) => (
+                <li>
+                  {item.href ? (
+                    <a
+                      href={u(item.href)}
+                      class="panel-chip"
+                      data-glow="chip"
+                      data-tone={tone}
+                      {...(item.href.startsWith('http')
+                        ? { target: '_blank', rel: 'noopener noreferrer' }
+                        : {})}
+                    >
+                      <span class="chip-glow-surface" aria-hidden="true"></span>
+                      <span class="chip-glow-border" aria-hidden="true"></span>
+                      {item.icon && <Icon name={item.icon} size={13} />}
+                      <span>{item.text}</span>
+                      {item.href.startsWith('http') && (
+                        <Icon name="arrow-up-right" size={11} class="chip-external" />
+                      )}
+                    </a>
+                  ) : item.icon ? (
+                    <span class="panel-chip is-plain" data-glow="chip" data-tone={tone}>
+                      <span class="chip-glow-surface" aria-hidden="true"></span>
+                      <span class="chip-glow-border" aria-hidden="true"></span>
+                      <Icon name={item.icon} size={13} />
+                      <span>{item.text}</span>
+                    </span>
+                  ) : (
+                    <span class="panel-chip is-plain" data-glow="chip" data-tone={tone}>
+                      <span class="chip-glow-surface" aria-hidden="true"></span>
+                      <span class="chip-glow-border" aria-hidden="true"></span>
+                      <span>{item.text}</span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })
     }
   </div>
 
@@ -67,6 +72,7 @@ const { panels, interval } = site.flipRow;
           type="button"
           class="flip-dot"
           data-flip-dot={i}
+          data-tone={panelTones[i % panelTones.length]}
           aria-pressed={i === 0 ? 'true' : 'false'}
           aria-label={`切换到第 ${i + 1} 栏:${panel.label}`}
           title={panel.label}
@@ -163,9 +169,19 @@ const { panels, interval } = site.flipRow;
       transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  .panel-chip[data-tone='accent'] {
+    --glow-color: var(--color-accent);
+    --chip-hover-text: var(--color-accent-text);
+  }
+
+  .panel-chip[data-tone='contrast'] {
+    --glow-color: var(--color-contrast);
+    --chip-hover-text: var(--color-contrast);
+  }
+
   a.panel-chip:hover,
   a.panel-chip:focus-visible {
-    color: var(--color-accent-text);
+    color: var(--chip-hover-text, var(--color-accent-text));
     transform: translateY(-1.5px);
     box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--glow-color) 34%, transparent);
   }
@@ -212,8 +228,16 @@ const { panels, interval } = site.flipRow;
     background: var(--color-muted);
   }
 
+  .flip-dot[data-tone='accent'] {
+    --dot-color: var(--color-accent);
+  }
+
+  .flip-dot[data-tone='contrast'] {
+    --dot-color: var(--color-contrast);
+  }
+
   .flip-dot[aria-pressed='true'] {
-    background: var(--color-accent);
+    background: var(--dot-color, var(--color-accent));
     transform: scale(1.25);
   }
 

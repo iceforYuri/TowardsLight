@@ -4,6 +4,7 @@ import { site } from '../data/site';
 import { u } from '../utils/url';
 
 const year = new Date().getFullYear();
+const footerTones = ['accent', 'steel', 'contrast'] as const;
 ---
 
 <footer class="site-footer">
@@ -14,11 +15,12 @@ const year = new Date().getFullYear();
     </div>
     <nav class="footer-links" aria-label="页脚导航">
       {
-        site.socialLinks.map((link) => (
+        site.socialLinks.map((link, i) => (
           <a
             href={u(link.href)}
             class="footer-link"
             data-glow="chip"
+            data-tone={footerTones[i % footerTones.length]}
             {...(link.href.startsWith('http')
               ? { target: '_blank', rel: 'noopener noreferrer' }
               : {})}
@@ -103,9 +105,24 @@ const year = new Date().getFullYear();
       transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  .footer-link[data-tone='accent'] {
+    --glow-color: var(--color-accent);
+    --link-hover-text: var(--color-accent-text);
+  }
+
+  .footer-link[data-tone='steel'] {
+    --glow-color: var(--color-steel);
+    --link-hover-text: var(--color-steel);
+  }
+
+  .footer-link[data-tone='contrast'] {
+    --glow-color: var(--color-contrast);
+    --link-hover-text: var(--color-contrast);
+  }
+
   .footer-link:hover,
   .footer-link:focus-visible {
-    color: var(--color-accent-text);
+    color: var(--link-hover-text, var(--color-accent-text));
     transform: translateY(-1.5px);
     box-shadow: 0 6px 18px -6px color-mix(in oklab, var(--glow-color) 36%, transparent);
   }

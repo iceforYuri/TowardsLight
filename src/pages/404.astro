@@ -18,7 +18,7 @@ import { site } from '../data/site';
   <div class="shell-container">
     <FloatingMainCard overlap="stage" class="nf-card">
       <nav class="nf-links" aria-label="可用入口">
-        <a href={u('/')} class="nf-link" data-glow="card">
+        <a href={u('/')} class="nf-link" data-glow="card" data-tone="accent">
           <span class="card-glow-surface" aria-hidden="true"></span>
           <span class="card-glow-border" aria-hidden="true"></span>
           <Icon name="home" size={16} />
@@ -27,7 +27,7 @@ import { site } from '../data/site';
             <small>近期文章和近况</small>
           </span>
         </a>
-        <a href={u('/archive')} class="nf-link" data-glow="card">
+        <a href={u('/archive')} class="nf-link" data-glow="card" data-tone="steel">
           <span class="card-glow-surface" aria-hidden="true"></span>
           <span class="card-glow-border" aria-hidden="true"></span>
           <Icon name="archive" size={16} />
@@ -36,7 +36,7 @@ import { site } from '../data/site';
             <small>按年份翻一翻</small>
           </span>
         </a>
-        <a href={u('/tags')} class="nf-link" data-glow="card">
+        <a href={u('/tags')} class="nf-link" data-glow="card" data-tone="contrast">
           <span class="card-glow-surface" aria-hidden="true"></span>
           <span class="card-glow-border" aria-hidden="true"></span>
           <Icon name="tag" size={16} />
@@ -105,6 +105,18 @@ import { site } from '../data/site';
       border-color 0.25s ease,
       box-shadow 0.25s ease,
       transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .nf-link[data-tone='accent'] {
+    --glow-color: var(--color-accent);
+  }
+
+  .nf-link[data-tone='steel'] {
+    --glow-color: var(--color-steel);
+  }
+
+  .nf-link[data-tone='contrast'] {
+    --glow-color: var(--color-contrast);
   }
 
   .nf-link:hover {
